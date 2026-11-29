@@ -45,11 +45,11 @@ object NotifyHelper {
         }?.takeIf { it.isNotBlank() }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_call)
-            .setContentTitle(if (who != null) "$who 통화 녹음이 저장됐어요" else "통화 녹음이 저장됐어요")
-            .setContentText("자동으로 상담카드를 만드는 중이에요")
+            .setContentTitle(if (who != null) "$who 통화 녹음 도착" else "통화 녹음 도착")
+            .setContentText("매통이가 통화 내용을 확인합니다")
             .setStyle(
                 NotificationCompat.BigTextStyle()
-                    .bigText("$fileName\n자동으로 통화노트가 열려 AI 정리·저장됩니다. (안 열리면 탭하세요)")
+                    .bigText("$fileName\n매통이가 자동으로 통화 내용을 확인합니다. 짧거나 내용 없는 통화는 저장하지 않습니다. (안 열리면 탭하세요)")
             )
             .setContentIntent(pending)
             .setFullScreenIntent(pending, true) // 통화 끝나면 앱이 스스로 열려 자동 정리 (탭 불필요)
