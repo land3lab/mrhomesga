@@ -224,6 +224,9 @@ button.icon-btn {
 .rec-sheet { margin-top: 8px; }
 .sheet-on { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700;
   color: var(--accent-ink); background: var(--accent-soft); padding: 5px 10px; border-radius: 8px; }
+.rec-del { margin-top: 8px; text-align: right; }
+.del-btn { font-size: 12.5px; font-weight: 700; color: var(--danger); background: none;
+  border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; cursor: pointer; line-height: 1; }
 .interim { color: var(--muted); font-size: 13.5px; font-style: italic; min-height: 1.2em; }
 details.guide { border-top: 1px solid var(--line); padding: 10px 0 2px; }
 details.guide summary { cursor: pointer; font-weight: 700; font-size: 14.5px; padding: 8px 0; min-height: 24px; }
@@ -1093,7 +1096,7 @@ function __scopes__() {
 "use strict";
 
 /* ══════════════ 저장소 ══════════════ */
-const APP_VERSION = "2026.11.26-2"; // 배포 버전 (설정에 표시 — 업데이트 확인용)
+const APP_VERSION = "2026.11.29-1"; // 배포 버전 (설정에 표시 — 업데이트 확인용)
 const LS_RECORDS = "callnote_records";
 const LS_SETTINGS = "callnote_settings";
 const LS_DELETES = "callnote_pending_deletes"; // 시트에 아직 반영 못 한 삭제 id 목록
@@ -1348,6 +1351,7 @@ function recCardHtml(r) {
       ${todo.length ? `<div class="todo">☑️ ${esc(todo[0])}${todo.length > 1 ? ` 외 ${todo.length - 1}건` : ""}</div>` : ""}
       ${!shareMode ? contactActionsHtml(r) : ""}
       ${!shareMode ? sheetPushHtml(r) : ""}
+      ${!shareMode ? `<div class="rec-del"><button class="del-btn" data-del="${r.id}" onclick="event.stopPropagation()">🗑 삭제</button></div>` : ""}
     </div>`;
 }
 // 🗂 "매물장에 올리기" — 기록은 일단 앱에만 저장되고, 사장님/직원이 카드마다 눌러 사무실 시트로 올린다.
@@ -1417,6 +1421,9 @@ function renderList() {
     };
   });
   wireMsgButtons(box); // 💛 카톡·공유 버튼
+  box.querySelectorAll("[data-del]").forEach(btn => {
+    btn.onclick = (e) => { e.stopPropagation(); deleteRecordFromList(btn.dataset.del); };
+  });
   box.querySelectorAll("[data-push]").forEach(btn => {
     btn.onclick = async (e) => {
       e.stopPropagation();
@@ -2252,13 +2259,35 @@ function undoLastSave() {
 function doDelete() {
   if (!editingId) return;
   if (!confirm("이 상담 기록을 이 기기에서 삭제할까요?\n(구글시트 매물장에는 그대로 남습니다)")) return;
+  const gone = records.find(r => r.id === editingId);
   records = records.filter(r => r.id !== editingId);
   saveRecords(records); // 시트는 건드리지 않는다 — 앱(이 기기) 목록에서만 제거
+  purgeLinkedRecording(gone); // 연결된 대기함 녹음도 함께 제거 — 안 지우면 대기함에 다시 나타남
   clearDraft();
   hasUnsavedChanges = false;
   renderList();
   show("list");
   tabs.edit.textContent = "＋ 통화 정리";
+}
+
+// 목록 카드에서 바로 개별 삭제 (앱에서만 삭제 — 구글시트 매물장은 영구 보존)
+async function deleteRecordFromList(id) {
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  const who = (r.fields && r.fields.name) || "이름 미상";
+  if (!confirm(`'${who}' 통화 기록을 삭제할까요?\n이 기기(앱)에서만 지워지고, 구글시트 매물장에는 그대로 남습니다.`)) return;
+  records = records.filter(x => x.id !== id);
+  saveRecords(records);
+  await purgeLinkedRecording(r);
+  renderList();
+  showToast("🗑 통화 기록을 삭제했습니다. (매물장 시트는 그대로 유지)");
+}
+
+// 삭제한 카드와 짝인 대기함 녹음도 함께 치운다 (사용자가 직접 지운 것이므로). 원본 녹음 파일은 폰에 그대로 있다.
+async function purgeLinkedRecording(rec) {
+  if (!rec || !rec.sourceInboxId) return;
+  try { await idbDel(rec.sourceInboxId); } catch {}
+  try { await inboxRefresh(); } catch {}
 }
 
 function recordToText(fields, createdAt) {
