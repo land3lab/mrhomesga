@@ -119,7 +119,13 @@ class MainActivity : AppCompatActivity() {
         MonitorService.start(this) // "매통이 실행 중" 지속 알림 + 프로세스 유지 시작
         webView.loadUrl(APP_URL)
         handleIntent(intent)
+        UpdateChecker.checkInBackground(this) // 새 버전이 있으면 앱이 스스로 알리고 한 번에 설치
         promptOverlayIfNeeded() // 통화 끝나면 앱이 스스로 열리도록 '다른 앱 위에 표시' 권한 안내
+    }
+
+    override fun onResume() {
+        super.onResume()
+        UpdateChecker.resumePendingInstall(this) // 설치 허용 켜고 돌아오면 업데이트 설치를 이어서 진행
     }
 
     /** 화면이 켜져 있어도 통화 종료 후 앱이 스스로 뜨려면 '다른 앱 위에 표시'(오버레이) 권한이 필요하다. */
