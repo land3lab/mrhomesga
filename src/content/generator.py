@@ -9,6 +9,7 @@ import json
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import anthropic
 
@@ -16,6 +17,11 @@ import config
 from src.news.fetcher import NewsItem
 
 logger = logging.getLogger(__name__)
+
+# 표지에 인쇄되는 날짜는 항상 한국시간 기준이어야 한다.
+# GitHub Actions 러너는 UTC로 돌기 때문에 naive datetime.now() 를 쓰면
+# 08:00 KST(= 전일 23:00 UTC) 실행분이 하루 전 날짜로 찍힌다.
+KST = ZoneInfo("Asia/Seoul")
 
 _client: anthropic.Anthropic | None = None
 
@@ -29,7 +35,7 @@ def _get_client() -> anthropic.Anthropic:
 
 @dataclass
 class GeneratedContent:
-    date: str = field(default_factory=lambda: datetime.now().strftime("%Y-%m-%d"))
+    date: str = field(default_factory=lambda: datetime.now(KST).strftime("%Y-%m-%d"))
     blog_title: str = ""
     blog_html: str = ""
     card_slides: list[dict] = field(default_factory=list)  # [{title, body}, ...]
@@ -57,7 +63,7 @@ def generate_blog_post(items: list[NewsItem]) -> GeneratedContent:
         return GeneratedContent()
 
     news_text = _build_news_summary(items)
-    today = datetime.now().strftime("%Y년 %m월 %d일")
+    today = datetime.now(KST).strftime("%Y년 %m월 %d일")
 
     prompt = f"""당신은 서울시 관악구 부동산 전문 콘텐츠 작가입니다.
 아래 {len(items)}개의 뉴스 기사를 바탕으로 오늘({today}) 발행할 콘텐츠를 JSON으로 생성해주세요.
