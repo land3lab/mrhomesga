@@ -49,10 +49,29 @@ jobs:
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: |
+          set -euo pipefail
+          if [ -z "${DATA_GO_KR_KEY}" ]; then
+            echo "::error::GitHub Secrets에 DATA_GO_KR_KEY 가 없습니다 (Settings → Secrets and variables → Actions). 키 없이 배포하면 앱의 [정보 불러오기]가 동작하지 않으므로 배포를 중단합니다."
+            exit 1
+          fi
+          # 0) 소스/이력에 키가 다시 들어오지 않았는지 먼저 검사한다.
+          if grep -rIl -F -- "${DATA_GO_KR_KEY}" dongne .github 2>/dev/null | grep -q .; then
+            echo "::error::저장소 파일에 공공데이터 키가 평문으로 들어 있습니다. 커밋된 파일에서 지우고 GitHub Secrets만 사용하세요."
+            exit 1
+          fi
           rm -rf _site_build
           cp -r dongne _site_build
           rm -f _site_build/config.template.js
-          sed "s|__DATA_GO_KR_KEY__|${DATA_GO_KR_KEY}|" dongne/config.template.js > _site_build/config.js
+          # 1) 치환: sed 메타문자(&, |, \)만 이스케이프하고 나머지는 그대로 둔다.
+          KEY_ESC=$(printf '%s' "${DATA_GO_KR_KEY}" | sed -e 's/[\\&|]/\\&/g')
+          sed "s|__DATA_GO_KR_KEY__|${KEY_ESC}|" dongne/config.template.js > _site_build/config.js
+          # 2) 검사: 생성된 config.js에서 키가 정확히 1회(대입문)만 나와야 한다.
+          #    주석 줄에 자리표시자를 또 적으면 키가 주석에까지 복사되므로 빌드를 막는다.
+          KEY_COUNT=$( { grep -o -F -- "${DATA_GO_KR_KEY}" _site_build/config.js || true; } | wc -l | tr -d ' ')
+          if [ "${KEY_COUNT}" != "1" ]; then
+            echo "::error::config.js에 키가 ${KEY_COUNT}회 나타났습니다(1회여야 함). config.template.js의 주석에 자리표시자가 있지 않은지 확인하세요."
+            exit 1
+          fi
           # 통화노트 앱은 /callnote/ 하위 경로로 함께 배포 (키 주입 불필요 — 사용자가 앱 안에서 입력)
           cp -r callnote _site_build/callnote
 
