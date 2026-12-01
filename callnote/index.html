@@ -1096,7 +1096,7 @@ function __scopes__() {
 "use strict";
 
 /* ══════════════ 저장소 ══════════════ */
-const APP_VERSION = "2026.11.29-1"; // 배포 버전 (설정에 표시 — 업데이트 확인용)
+const APP_VERSION = "2026.12.01-1"; // 배포 버전 (설정에 표시 — 업데이트 확인용)
 const LS_RECORDS = "callnote_records";
 const LS_SETTINGS = "callnote_settings";
 const LS_DELETES = "callnote_pending_deletes"; // 시트에 아직 반영 못 한 삭제 id 목록
@@ -1786,7 +1786,14 @@ async function idbDel(id) {
 
 async function inboxRefresh() {
   try {
-    const all = await idbAll();
+    let all = await idbAll();
+    // 저장(확정 카드)이 끝난 녹음은 대기함에서 자동으로 치운다.
+    // (검토 필요 초안·부재중으로 건너뛴 녹음은 그대로 남겨 둔다)
+    const doneIds = all.filter(r => records.some(x => x.sourceInboxId === r.id && !x.reviewPending)).map(r => r.id);
+    if (doneIds.length) {
+      for (const did of doneIds) { try { await idbDel(did); } catch {} if (currentInboxId === did) currentInboxId = null; }
+      all = all.filter(r => !doneIds.includes(r.id));
+    }
     inboxItems = all.map(r => ({ id: r.id, name: r.name, mime: r.mime, size: r.size,
       receivedAt: r.receivedAt, phone: r.phone, contactName: r.contactName }))
       .sort((a, b) => b.receivedAt - a.receivedAt);
