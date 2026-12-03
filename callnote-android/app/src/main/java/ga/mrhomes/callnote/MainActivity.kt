@@ -120,7 +120,7 @@ class MainActivity : AppCompatActivity() {
         webView.loadUrl(APP_URL)
         handleIntent(intent)
         UpdateChecker.checkInBackground(this) // 새 버전이 있으면 앱이 스스로 알리고 한 번에 설치
-        promptOverlayIfNeeded() // 통화 끝나면 앱이 스스로 열리도록 '다른 앱 위에 표시' 권한 안내
+        // 정리는 백그라운드(MonitorService)에서 처리하므로 '다른 앱 위에 표시' 권한 안내는 더 띄우지 않는다
     }
 
     override fun onResume() {

@@ -1096,7 +1096,7 @@ function __scopes__() {
 "use strict";
 
 /* ══════════════ 저장소 ══════════════ */
-const APP_VERSION = "2026.12.01-1"; // 배포 버전 (설정에 표시 — 업데이트 확인용)
+const APP_VERSION = "2026.12.03-1"; // 배포 버전 (설정에 표시 — 업데이트 확인용)
 const LS_RECORDS = "callnote_records";
 const LS_SETTINGS = "callnote_settings";
 const LS_DELETES = "callnote_pending_deletes"; // 시트에 아직 반영 못 한 삭제 id 목록
@@ -3364,9 +3364,25 @@ el("btn-status-check").onclick = async () => {
 };
 window.__nativeShareBegin = (name, mime) => { nativeShare = { name, mime, parts: [] }; };
 window.__nativeShareChunk = (b64) => { if (nativeShare) nativeShare.parts.push(b64); };
+// 같은 녹음이 백그라운드(서비스)와 알림 탭(화면 앱) 양쪽에서 들어와도 한 번만 처리한다.
+// 파일명에 통화 시각이 들어 있어(예: 장모님_261130_152441.m4a) 이름만으로 구분된다.
+function alreadyHandledRecording(name) {
+  if (!name) return false;
+  try {
+    const key = "callnote_recent_rec";
+    const now = Date.now();
+    const m = JSON.parse(localStorage.getItem(key) || "{}");
+    for (const k in m) { if (now - m[k] > 10 * 60 * 1000) delete m[k]; } // 10분 지난 건 정리
+    if (m[name] && now - m[name] < 10 * 60 * 1000) { localStorage.setItem(key, JSON.stringify(m)); return true; }
+    m[name] = now;
+    localStorage.setItem(key, JSON.stringify(m));
+    return false;
+  } catch { return false; }
+}
 window.__nativeShareEnd = async () => {
   if (!nativeShare) return;
   const share = nativeShare; nativeShare = null;
+  if (alreadyHandledRecording(share.name)) return; // 중복 처리 방지(백그라운드 + 탭)
   try {
     const bin = atob(share.parts.join(""));
     const bytes = new Uint8Array(bin.length);
