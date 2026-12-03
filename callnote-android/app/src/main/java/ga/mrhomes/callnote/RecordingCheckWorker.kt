@@ -19,6 +19,9 @@ class RecordingCheckWorker(context: Context, params: WorkerParameters) :
         val found = findLatestCallRecording(applicationContext, windowSeconds = 10 * 60)
         return if (found != null) {
             val call = findLastCall(applicationContext)
+            // 화면을 열지 않고 백그라운드(서비스 WebView)에서 조용히 정리·저장
+            MonitorService.process(applicationContext, found.first, found.second, call)
+            // 알림은 안내용 — 탭하면 매통이가 열려 확인 (전체화면 자동 열림 없음)
             NotifyHelper.showRecordingNotification(applicationContext, found.first, found.second, call)
             Result.success()
         } else if (runAttemptCount < 2) {

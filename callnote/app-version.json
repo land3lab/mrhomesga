@@ -1,6 +1,6 @@
 {
-  "versionCode": 11,
-  "versionName": "1.10",
+  "versionCode": 12,
+  "versionName": "1.11",
   "apk": "https://github.com/land3lab/mrhomesga/releases/download/callnote-android/callnote.apk",
-  "notes": "통화 끝나면 앱이 스스로 열려 자동 저장, 짧은 통화 알림 문구 정리, 그리고 이제 앱이 새 버전을 스스로 확인해 한 번에 업데이트합니다."
+  "notes": "이제 통화가 끝나면 화면을 열지 않고 백그라운드에서 조용히 자동 정리·저장합니다. (앱이 더 이상 저절로 뜨지 않아요)"
 }

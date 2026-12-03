@@ -1,4 +1,4 @@
-const CACHE = "callnote-v7";
+const CACHE = "callnote-v8";
 const SHARE_CACHE = "callnote-share";
 const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest"];
 
