@@ -18,12 +18,15 @@ import java.net.URL
  */
 object UpdateChecker {
     private const val VERSION_URL = "https://land3lab.github.io/mrhomesga/callnote/app-version.json"
-    private var checkedThisSession = false
+    private const val RECHECK_INTERVAL_MS = 20 * 60 * 1000L // 20분마다 재확인
+    private var lastCheckAt = 0L
     private var pendingApkUrl: String? = null // 설치 권한 켜고 돌아왔을 때 이어서 설치
 
     fun checkInBackground(activity: Activity) {
-        if (checkedThisSession) return
-        checkedThisSession = true
+        // 포그라운드 서비스로 프로세스가 오래 살아 있어도, 앱을 열 때마다(최대 20분 간격) 다시 확인한다.
+        val now = System.currentTimeMillis()
+        if (now - lastCheckAt < RECHECK_INTERVAL_MS) return
+        lastCheckAt = now
         Thread {
             try {
                 val j = JSONObject(fetch(VERSION_URL))
