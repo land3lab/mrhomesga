@@ -538,8 +538,8 @@ footer { text-align: center; color: var(--muted); font-size: 12.5px; padding: 20
       <input type="text" id="lic-input2" autocomplete="off" style="text-transform:uppercase">
       <button class="btn primary" id="lic-submit2" style="flex:0 0 auto">등록</button>
     </div>
-    <p class="hint">설치 후 30일은 무료 체험입니다. 이후에는 이용코드가 필요해요 —
-    코드 문의: <b>☎ 02-882-1009 (Land3lab)</b>.</p>
+    <p class="hint">지금은 <b>무기한 무료</b>로 사용하실 수 있습니다. 이용코드 없이 설치만 하면 바로 사용됩니다.
+    문의: <b>☎ 02-882-1009 (Land3lab)</b>.</p>
   </div>
 
   <div class="card">
@@ -1096,7 +1096,7 @@ function __scopes__() {
 "use strict";
 
 /* ══════════════ 저장소 ══════════════ */
-const APP_VERSION = "2026.12.03-1"; // 배포 버전 (설정에 표시 — 업데이트 확인용)
+const APP_VERSION = "2026.12.04-1"; // 배포 버전 (설정에 표시 — 업데이트 확인용)
 const LS_RECORDS = "callnote_records";
 const LS_SETTINGS = "callnote_settings";
 const LS_DELETES = "callnote_pending_deletes"; // 시트에 아직 반영 못 한 삭제 id 목록
@@ -3599,14 +3599,8 @@ function trialStartTs() {
   return Math.min(settings.installAt || Date.now(), settings.serverTrialStart || Infinity);
 }
 function licenseState() {
-  const now = Date.now();
-  if (settings.licenseUntil) {
-    const until = new Date(settings.licenseUntil + "T23:59:59").getTime();
-    if (now <= until) return { status: "active", until: settings.licenseUntil };
-  }
-  const end = trialStartTs() + TRIAL_DAYS * 86400000;
-  if (now < end) return { status: "trial", daysLeft: Math.max(1, Math.ceil((end - now) / 86400000)) };
-  return { status: "expired" };
+  // 앞으로는 모든 설치가 무기한 이용 — 체험 만료·이용코드 없이 항상 이용 중으로 둔다.
+  return { status: "active", until: "무기한", unlimited: true };
 }
 // 반환: true 성공 / false 코드 무효 / null 네트워크 판단 불가
 async function verifyCode(raw) {
@@ -3657,7 +3651,8 @@ function applyLicenseUI() {
   const n = el("lic-status");
   n.className = "status show " + (st.status === "expired" ? "err" : st.status === "active" ? "ok" : "info");
   n.textContent =
-    st.status === "active" ? `✅ 이용 중 — ${st.until}까지 (코드 ${settings.licenseCode || ""})`
+    st.unlimited ? `✅ 이용 중 — 무기한 무료${settings.licenseCode ? ` (코드 ${settings.licenseCode})` : ""}`
+    : st.status === "active" ? `✅ 이용 중 — ${st.until}까지 (코드 ${settings.licenseCode || ""})`
     : st.status === "trial" ? `🎁 무료 체험 중 — ${st.daysLeft}일 남음`
     : "🔔 무료 체험 종료 — 계속 쓰시려면 이용코드를 등록해 주세요.";
 }
