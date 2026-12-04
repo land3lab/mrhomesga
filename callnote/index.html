@@ -1096,7 +1096,7 @@ function __scopes__() {
 "use strict";
 
 /* ══════════════ 저장소 ══════════════ */
-const APP_VERSION = "2026.12.04-2"; // 배포 버전 (설정에 표시 — 업데이트 확인용)
+const APP_VERSION = "2026.12.04-3"; // 배포 버전 (설정에 표시 — 업데이트 확인용)
 const LS_RECORDS = "callnote_records";
 const LS_SETTINGS = "callnote_settings";
 const LS_DELETES = "callnote_pending_deletes"; // 시트에 아직 반영 못 한 삭제 id 목록
@@ -2426,10 +2426,19 @@ function initSettings() {
   renderContacts();
   applyRoleUI();
 }
+// 주소를 겹쳐 붙였을 때(예: .../macros/s/https://script.google.com/.../exec)에도
+// 올바른 '…/exec' 주소만 뽑아낸다. 올바른 주소가 없으면 입력값을 그대로 둔다.
+function normalizeSheetUrl(raw) {
+  const s = (raw || "").trim();
+  if (!s) return "";
+  const all = s.match(/https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec/g);
+  return (all && all.length) ? all[all.length - 1] : s;
+}
 function persistSettings() {
   settings.apiKey = el("api-key").value.trim();
   settings.model = el("model").value.trim();
-  settings.sheetUrl = el("sheet-url").value.trim();
+  settings.sheetUrl = normalizeSheetUrl(el("sheet-url").value);
+  if (el("sheet-url").value.trim() !== settings.sheetUrl) el("sheet-url").value = settings.sheetUrl; // 보정된 주소를 화면에도 반영
   settings.staffCode = el("sheet-key-input").value.trim().toUpperCase();
   settings.msgSignature = el("msg-signature").value.trim();
   saveSettings(settings);
@@ -3776,7 +3785,7 @@ el("ob-done").onclick = async () => {
   const staffPicked = picked === "staff";
   settings.sheetRole = staffPicked ? "staff" : "admin"; // "혼자 사용"도 내부적으로는 admin(사장) 역할과 동일 — 시트 미연결 시 그냥 기기 저장만 동작
   if (staffPicked) {
-    settings.sheetUrl = el("ob-url").value.trim();
+    settings.sheetUrl = normalizeSheetUrl(el("ob-url").value);
     settings.staffCode = el("ob-code").value.trim().toUpperCase();
   }
   saveSettings(settings);
