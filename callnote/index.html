@@ -1096,7 +1096,7 @@ function __scopes__() {
 "use strict";
 
 /* ══════════════ 저장소 ══════════════ */
-const APP_VERSION = "2026.12.04-3"; // 배포 버전 (설정에 표시 — 업데이트 확인용)
+const APP_VERSION = "2026.12.04-4"; // 배포 버전 (설정에 표시 — 업데이트 확인용)
 const LS_RECORDS = "callnote_records";
 const LS_SETTINGS = "callnote_settings";
 const LS_DELETES = "callnote_pending_deletes"; // 시트에 아직 반영 못 한 삭제 id 목록
@@ -1810,10 +1810,16 @@ function renderInbox() {
     const sub = `${fmtDate(it.receivedAt)} · ${(it.size / 1048576).toFixed(1)}MB`;
     const review = records.some(r => r.sourceInboxId === it.id && r.reviewPending);
     const confirmed = records.some(r => r.sourceInboxId === it.id && !r.reviewPending);
+    // 지금 정리 중이거나 대기열에 있으면 "AI 정리 중…"으로 표시하고 버튼을 잠근다 (기다리면 자동 저장됨)
+    const working = currentConversionId === it.id || conversionTasks.some(t => t.id === it.id);
+    const busy = working && !review && !confirmed;
+    const sub2 = busy ? " · ⏳ AI 정리 중… (기다리면 자동 저장)"
+      : review ? " · AI 변환 완료 (검토 필요)"
+      : confirmed ? " · 카드 저장 완료 (원본 보관)" : "";
     return `<div class="inbox-row">
-      <input type="checkbox" class="inbox-pick" data-id="${esc(it.id)}" ${review || confirmed ? "disabled" : ""} ${selectedInboxIds.has(it.id) ? "checked" : ""} aria-label="이 통화 선택" style="width:20px;height:20px;flex:none;accent-color:var(--accent)">
-      <div class="inbox-info"><b>${esc(who)}</b><span>${esc(sub)}${review ? " · AI 변환 완료 (검토 필요)" : confirmed ? " · 카드 저장 완료 (원본 보관)" : ""}</span></div>
-      <button class="btn primary inbox-go" data-id="${esc(it.id)}">${review ? "카드 확인" : confirmed ? "저장된 카드" : "직접 정리"}</button>
+      <input type="checkbox" class="inbox-pick" data-id="${esc(it.id)}" ${review || confirmed || busy ? "disabled" : ""} ${selectedInboxIds.has(it.id) ? "checked" : ""} aria-label="이 통화 선택" style="width:20px;height:20px;flex:none;accent-color:var(--accent)">
+      <div class="inbox-info"><b>${esc(who)}</b><span>${esc(sub)}${sub2}</span></div>
+      <button class="btn primary inbox-go" data-id="${esc(it.id)}" ${busy ? "disabled" : ""}>${busy ? "⏳ 정리 중" : review ? "카드 확인" : confirmed ? "저장된 카드" : "직접 정리"}</button>
       <button class="btn inbox-del" data-id="${esc(it.id)}" aria-label="이 녹음 삭제">✕</button>
     </div>`;
   }).join("");
@@ -3452,6 +3458,7 @@ window.__nativeShareEnd = async () => {
 const selectedInboxIds = new Set();
 const conversionTasks = [];
 let conversionBusy = false;
+let currentConversionId = null; // 지금 AI 정리 중인 대기함 녹음 (대기함에 "AI 정리 중…" 표시용)
 
 function updateInboxSelectLabel() {
   const button = el("inbox-convert-selected");
@@ -3567,6 +3574,8 @@ async function drainConversionQueue() {
       if (settings.aiBillingBlocked) break;
       const autoSave = !!task.automatic && settings.conversionMode === "auto";
       const item = inboxItems.find(x => x.id === task.id);
+      currentConversionId = task.id; // 대기함에 "AI 정리 중…" 표시
+      renderInbox();
       showStatus("inbox-status", "info", "🎙 AI 변환 중: " +
         ((item && (item.phone || item.contactName || item.name)) || "통화 녹음") +
         " · 남은 " + conversionTasks.length + "건");
@@ -3587,6 +3596,8 @@ async function drainConversionQueue() {
     }
   } finally {
     conversionBusy = false;
+    currentConversionId = null;
+    renderInbox();
     updateInboxSelectLabel();
     const skipMsg = skipped ? ` (부재중·내용 없는 통화 ${skipped}건 제외)` : "";
     if (completed) {
