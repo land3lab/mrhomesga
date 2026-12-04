@@ -1096,7 +1096,7 @@ function __scopes__() {
 "use strict";
 
 /* ══════════════ 저장소 ══════════════ */
-const APP_VERSION = "2026.12.04-1"; // 배포 버전 (설정에 표시 — 업데이트 확인용)
+const APP_VERSION = "2026.12.04-2"; // 배포 버전 (설정에 표시 — 업데이트 확인용)
 const LS_RECORDS = "callnote_records";
 const LS_SETTINGS = "callnote_settings";
 const LS_DELETES = "callnote_pending_deletes"; // 시트에 아직 반영 못 한 삭제 id 목록
@@ -1319,8 +1319,8 @@ function wireMsgButtons(root) {
       if (navigator.share) {
         try { await navigator.share({ text }); } catch (err) { /* 취소 등 무시 */ }
       } else {
-        try { await navigator.clipboard.writeText(text); showToast("💛 메시지를 복사했어요 — 카카오톡을 열어 붙여넣으면 됩니다."); }
-        catch { prompt("아래 메시지를 복사해 카카오톡에 붙여넣으세요", text); }
+        if (await copyToClipboard(text)) showToast("💛 메시지를 복사했어요 — 카카오톡을 열어 붙여넣으면 됩니다.");
+        else showToast("복사가 안 됐어요 — 메시지를 길게 눌러 복사해 주세요.");
       }
     };
   });
@@ -2319,11 +2319,10 @@ function recordToText(fields, createdAt) {
 
 async function doCopy() {
   const text = recordToText(collectForm(), editingId ? records.find(r => r.id === editingId)?.createdAt : Date.now());
-  try {
-    await navigator.clipboard.writeText(text);
+  if (await copyToClipboard(text)) {
     showStatus("save-status", "ok", "📋 복사 완료 — 카톡·문자에 붙여넣으세요.");
-  } catch {
-    prompt("아래 내용을 길게 눌러 복사하세요", text);
+  } else {
+    showStatus("save-status", "info", "복사가 안 됐어요 — 화면의 내용을 길게 눌러 복사해 주세요.");
   }
 }
 
@@ -2557,12 +2556,39 @@ el("btn-save-settings2").onclick = async () => {
   showStatus("sheet-status", "ok",
     `✅ 연결 완료${n > 0 ? ` — 기존 기록 ${n}건 자동 전송` : ""} — 이후에는 저장할 때마다 자동 반영되고, 사무실 매물장이 자동으로 공유됩니다.`);
 };
-el("btn-copy-gscode").onclick = async () => {
+// 안전한 복사: 클립보드 API → 숨은 textarea(execCommand) → 그래도 안 되면 요소 텍스트 선택.
+// 예전처럼 거대한 prompt 창을 띄우지 않는다(닫지도 줄이지도 못해 다음 작업을 막던 문제).
+async function copyToClipboard(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
   try {
-    await navigator.clipboard.writeText(el("gscode").textContent);
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed"; ta.style.top = "0"; ta.style.left = "0"; ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    try { ta.setSelectionRange(0, text.length); } catch {}
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return !!ok;
+  } catch { return false; }
+}
+function selectElementText(node) {
+  try {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    node.scrollIntoView({ behavior: "smooth", block: "center" });
+  } catch {}
+}
+el("btn-copy-gscode").onclick = async () => {
+  if (await copyToClipboard(el("gscode").textContent)) {
     showStatus("sheet-status", "ok", "📋 코드 복사 완료 — Apps Script 편집기에 붙여넣으세요.");
-  } catch {
-    prompt("아래 코드를 길게 눌러 복사하세요", el("gscode").textContent);
+  } else {
+    selectElementText(el("gscode")); // 코드 블록을 선택해 두어 길게 눌러 복사 가능
+    showStatus("sheet-status", "info", "아래 코드가 선택됐어요 — 손가락으로 길게 눌러 '복사'를 누르세요.");
   }
 };
 el("key-toggle").onclick = () => {
@@ -2995,11 +3021,10 @@ function renderStaffList(list) {
   el("staff-list").querySelectorAll("[data-invite]").forEach(b => {
     b.onclick = async () => {
       const text = inviteText(b.dataset.name, b.dataset.invite);
-      try {
-        await navigator.clipboard.writeText(text);
+      if (await copyToClipboard(text)) {
         showStatus("staff-status", "ok", `📋 ${b.dataset.name}님 초대문 복사 완료 — 카톡에 붙여넣어 보내세요.`);
-      } catch {
-        prompt("아래 내용을 복사해 전달하세요", text);
+      } else {
+        showStatus("staff-status", "info", "복사가 안 됐어요 — 다시 시도하거나 내용을 길게 눌러 복사해 주세요.");
       }
     };
   });
@@ -3033,10 +3058,9 @@ el("btn-staff-add").onclick = async () => {
     if (!j.ok) throw new Error(j.error);
     el("staff-name").value = "";
     await loadStaffList(false);
-    try {
-      await navigator.clipboard.writeText(inviteText(j.name, j.code));
+    if (await copyToClipboard(inviteText(j.name, j.code))) {
       showStatus("staff-status", "ok", `✅ ${j.name}님 추가 완료 (초대코드 ${j.code}) — 초대문이 복사됐으니 카톡에 붙여넣어 보내세요.`);
-    } catch {
+    } else {
       showStatus("staff-status", "ok", `✅ ${j.name}님 추가 완료 — 초대코드 ${j.code}. [📋 초대문]을 눌러 전달하세요.`);
     }
   } catch {
