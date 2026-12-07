@@ -11,6 +11,7 @@ Claude AI로 **블로그 포스트 + 카드뉴스 + 인스타그램/쓰레드/�
 
 > 이 저장소에는 별도 앱들이 함께 있습니다:
 > - [`dongne/`](dongne/README.md) — 재건축 동네분석 PWA
+> - [`jaegeon/`](jaegeon/index.html) — 🏗️ 재건둥이 계산기: 투자수익·자금진단·분담금(감정가 추정)·프리미엄·단지비교(2~4개, 위기 시나리오, 보고서·CSV)·사업단계 — 발축이(balchuk.land3lab.com) 재건축 비교와 값 주고받기. 배포: `/mrhomesga/jaegeon/`
 > - [`callnote/`](callnote/README.md) — 📞 매통이: 통화 녹음/받아쓰기를 AI가 매물 접수·고객 상담 카드로 자동 정리하는 PWA
 > - [`callnote-android/`](callnote-android/README.md) — 📱 매통이 안드로이드 앱: 통화 종료를 자동 감지해 녹음 정리 알림을 띄우는 네이티브 래퍼
 

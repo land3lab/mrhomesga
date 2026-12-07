@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>재건둥이 | 재건축·재개발 투자 계산기</title>
+<meta name="theme-color" content="#1f3b31">
+<link rel="icon" href="../icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="../icons/icon-192.png">
+<style>
+:root{--bg:#f6f3ec;--card:#fffdf8;--ink:#1d2a24;--sub:#62706a;--line:#e5dfd2;--green:#1f3b31;--green2:#2e5a49;--accent:#c9622d;--ok:#1d7a4f;--bad:#b4392b;--soft:#eef3ef;--r:16px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Pretendard','Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.55;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+.layout{display:flex;min-height:100vh}
+aside{width:232px;background:var(--green);color:#f3efe4;padding:22px 16px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:18px;flex-shrink:0}
+aside .brand small{font-size:11.5px;opacity:.7;display:block}
+aside .brand b{font-size:20px;font-weight:900;letter-spacing:-.4px;display:block;line-height:1.25}
+aside nav{display:flex;flex-direction:column;gap:4px}
+aside nav button{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;color:#e9e4d6;text-align:left;font-size:14.5px;min-height:44px}
+aside nav button span{font-size:11px;opacity:.6;width:18px}
+aside nav button.on{background:var(--bg);color:var(--green);font-weight:800}
+aside .foot{margin-top:auto;font-size:11.5px;opacity:.75;line-height:1.5}
+aside a{color:#ffd8bd}
+main{flex:1;min-width:0;padding:28px 28px 90px;max-width:1080px}
+.eyebrow{font-size:11.5px;letter-spacing:.12em;color:var(--accent);font-weight:800}
+h1{font-size:30px;font-weight:900;letter-spacing:-.8px;margin:4px 0 6px}
+.lead{color:var(--sub);margin-bottom:18px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.card h3{font-size:16px;font-weight:800;margin-bottom:10px}
+.card.dark{background:linear-gradient(145deg,var(--green),var(--green2));color:#f6f1e6;border:0}
+.card.dark .muted{color:#cfd9d2}
+.field{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.field:last-child{border-bottom:0}
+.field label{font-size:14px;font-weight:600}
+.field label small{display:block;font-weight:400;color:var(--sub);font-size:11.5px}
+.field .in{display:flex;align-items:center;gap:6px}
+.field input,.field select{width:118px;height:42px;border:1px solid var(--line);border-radius:10px;background:#f7f4ec;padding:0 10px;text-align:right;font-size:15px}
+.field select{text-align:left;width:150px}
+.field em{font-style:normal;font-size:12px;color:var(--sub);width:30px}
+.big{font-size:36px;font-weight:900;letter-spacing:-1px;line-height:1.15}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+.kpi{background:rgba(255,255,255,.1);border-radius:12px;padding:10px 12px}
+.card:not(.dark) .kpi{background:var(--soft)}
+.kpi span{font-size:12px;opacity:.8;display:block}.kpi b{font-size:20px;font-weight:900}
+.muted{color:var(--sub);font-size:12.5px}
+.note{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:13px;margin-top:12px}
+.warn{background:#fff3e8;color:#8a3d12}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12px;color:var(--sub);font-weight:700}
+td.best{color:var(--ok);font-weight:800}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:0 16px;border-radius:999px;background:var(--green);color:#fff;font-weight:700;font-size:14px}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.btn.orange{background:var(--accent)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.units{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.unit{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.unit .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.unit input.name{width:100%;height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:#f7f4ec;font-weight:700}
+.unit .field input{width:96px}
+.rank{display:flex;flex-direction:column;gap:8px}
+.rank div{display:flex;align-items:center;gap:12px;background:var(--soft);border-radius:12px;padding:10px 12px}
+.rank i{font-style:normal;width:28px;height:28px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-weight:800;flex-shrink:0}
+.rank b{flex:1}.rank strong{font-size:18px}
+.stages{display:flex;flex-direction:column;gap:8px}
+.stage{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);text-align:left;width:100%}
+.stage.on{border-color:var(--accent);box-shadow:0 0 0 2px #f2c6aa}
+.stage .n{width:30px;height:30px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:800;flex-shrink:0}
+.stage.on .n{background:var(--accent);color:#fff}
+.tag{display:inline-block;font-size:11px;font-weight:800;border-radius:6px;padding:1px 7px;margin-left:6px}
+.tag.red{background:#fde8e4;color:var(--bad)}.tag.green{background:#e3f4ea;color:var(--ok)}
+.bar{height:8px;border-radius:99px;background:#e9e4d8;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--accent)}
+.link{color:var(--accent);font-weight:700;text-decoration:underline}
+footer{font-size:11.5px;color:var(--sub);margin-top:26px;line-height:1.6}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:50}
+.toast.on{opacity:1}
+section{display:none}section.on{display:block}
+@media(max-width:860px){
+  .layout{display:block}
+  aside{position:sticky;top:0;width:auto;height:auto;padding:12px 12px 8px;z-index:20;gap:8px}
+  aside .brand b{font-size:17px}aside .foot{display:none}
+  aside nav{flex-direction:row;overflow-x:auto;scrollbar-width:none}
+  aside nav::-webkit-scrollbar{display:none}
+  aside nav button{flex-shrink:0;padding:8px 12px;min-height:40px;font-size:13.5px}
+  main{padding:18px 14px 80px}
+  .grid{grid-template-columns:1fr}
+  h1{font-size:24px}.big{font-size:30px}
+  .field input{width:104px}
+}
+@media print{aside,.noprint{display:none!important}main{padding:0}}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+  <div class="brand"><small>RSAR &amp; 랜드3연구소</small><b>재건축·재개발<br>재건둥이</b></div>
+  <nav id="nav">
+    <button data-v="dongne"><span>00</span>동네분석</button>
+    <button data-v="roi" class="on"><span>01</span>투자수익</button>
+    <button data-v="fund"><span>02</span>자금진단</button>
+    <button data-v="contrib"><span>03</span>분담금</button>
+    <button data-v="prem"><span>04</span>프리미엄</button>
+    <button data-v="cmp"><span>05</span>단지비교</button>
+    <button data-v="stage"><span>06</span>사업단계</button>
+  </nav>
+  <div class="foot">입력값은 탭끼리 이어지고 이 기기에 저장돼요.<br>세대별 감정가 추정·고객 보고서는 <a href="https://balchuk.land3lab.com" target="_blank" rel="noopener">발축이</a>와 연결돼요.</div>
+</aside>
+
+<main>
+<!-- 00 동네분석 -->
+<section id="v-dongne">
+  <div class="eyebrow">NEIGHBORHOOD SCORE</div><h1>동네분석</h1>
+  <p class="lead">행정동 단위 재건축 동네 점수(인구·역 승하차·상권·가격갭·전세가율)는 동네분석 앱에서 계산해요.</p>
+  <div class="card"><h3>동네분석 앱 열기</h3><p class="muted">공공데이터로 실거래·전세가율·점포수·인구를 불러와 100점 만점 점수와 S~D 등급을 매기고, 여러 동네를 비교합니다.</p>
+    <div class="row" style="margin-top:12px"><a class="btn" href="../" target="_blank" rel="noopener">🏘️ 동네분석 열기</a><a class="btn ghost" href="https://balchuk.land3lab.com" target="_blank" rel="noopener">🗺️ 발축이(구역 3D 지도)</a></div>
+  </div>
+</section>
+
+<!-- 01 투자수익 -->
+<section id="v-roi" class="on">
+  <div class="eyebrow">REBUILD INVESTMENT PLANNER</div><h1>투자 수익</h1>
+  <p class="lead">매입부터 입주까지 세금·이자·보유기간까지 넣어 실제 남는 돈과 연 수익률을 봐요.</p>
+  <div class="grid">
+    <div class="card"><h3>계산 조건 <span class="muted">· 억원</span></h3>
+      <div id="f-roi"></div>
+    </div>
+    <div class="card dark"><div class="muted">총투자금 (매입가+분담금+세금·비용)</div><div class="big" id="roi-total">-</div>
+      <div class="kpis"><div class="kpi"><span>예상 순이익(세전)</span><b id="roi-profit">-</b></div><div class="kpi"><span>총투자 대비</span><b id="roi-rate">-</b></div>
+      <div class="kpi"><span>연환산 수익률</span><b id="roi-cagr">-</b></div><div class="kpi"><span>손익분기 입주시세</span><b id="roi-be">-</b></div></div>
+      <p class="muted" style="margin-top:12px" id="roi-break"></p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px"><h3>입주 시세 민감도</h3><table id="roi-sens"></table></div>
+</section>
+
+<!-- 02 자금진단 -->
+<section id="v-fund">
+  <div class="eyebrow">LTV · DSR FUNDING SIMULATOR</div><h1>입주 자금 진단</h1>
+  <p class="lead">분담금을 현금·보유주택 매도·대출로 메울 수 있는지 LTV·DSR 두 기준으로 확인해요.</p>
+  <div class="grid">
+    <div class="card"><h3>자금 조건</h3><div id="f-fund"></div></div>
+    <div class="card dark"><div class="muted">자금조달 상태</div><div class="big" id="fund-state">-</div>
+      <div class="kpis"><div class="kpi"><span>필요 분담금</span><b id="fund-need">-</b></div><div class="kpi"><span>현금+매도대금</span><b id="fund-cash">-</b></div>
+      <div class="kpi"><span>필요 대출</span><b id="fund-loan">-</b></div><div class="kpi"><span>부족액</span><b id="fund-gap">-</b></div></div>
+      <p class="muted" style="margin-top:12px" id="fund-msg"></p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px"><h3>대출 한도 교차 확인</h3><table id="fund-lim"></table>
+    <div class="row noprint" style="margin-top:12px"><button class="btn ghost" onclick="copyFund()">상담용 요약 복사</button></div>
+    <p class="muted" style="margin-top:8px">LTV·DSR은 비교용 가정입니다. 실제 한도는 주택 수·지역 규제·금융기관 심사·시점에 따라 다릅니다.</p>
+  </div>
+</section>
+
+<!-- 03 분담금 -->
+<section id="v-contrib">
+  <div class="eyebrow">CONTRIBUTION ESTIMATOR</div><h1>분담금</h1>
+  <p class="lead">권리가액 = 종전자산 감정가 × 비례율, 분담금 = 조합원 분양가 − 권리가액. 감정가를 모르면 아래 도우미로 추정해요.</p>
+  <div class="grid">
+    <div class="card"><h3>계산 조건 <span class="muted">· 억원</span></h3><div id="f-contrib"></div>
+      <details style="margin-top:12px"><summary class="link">감정가 추정 도우미 (단지 평균 × 층 × 대지지분)</summary>
+        <div id="f-apr" style="margin-top:8px"></div>
+        <div class="note" id="apr-out"></div>
+        <button class="btn orange noprint" style="margin-top:10px" onclick="applyApr()">이 추정 감정가 적용</button>
+      </details>
+    </div>
+    <div class="card dark"><div class="muted" id="c-label">예상 분담금</div><div class="big" id="c-val">-</div>
+      <div class="kpis"><div class="kpi"><span>권리가액</span><b id="c-rights">-</b></div><div class="kpi"><span>비례율 1%p당</span><b id="c-per">-</b></div></div>
+      <p class="muted" style="margin-top:12px">비례율은 공사비·분양가·사업기간에 따라 크게 움직입니다. 아래 표로 범위를 보세요.</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px"><h3>비례율 민감도</h3><table id="c-sens"></table></div>
+</section>
+
+<!-- 04 프리미엄 -->
+<section id="v-prem">
+  <div class="eyebrow">PREMIUM CHECK</div><h1>프리미엄</h1>
+  <p class="lead">권리가액보다 얼마나 더 주고 사는지, 그 웃돈이 입주 후 시세로 회수되는지 봐요.</p>
+  <div class="grid">
+    <div class="card"><h3>계산 조건 <span class="muted">· 억원</span></h3><div id="f-prem"></div></div>
+    <div class="card dark"><div class="muted">매입 프리미엄</div><div class="big" id="p-val">-</div>
+      <div class="kpis"><div class="kpi"><span>권리가액 대비</span><b id="p-rate">-</b></div><div class="kpi"><span>신축 실취득가</span><b id="p-cost">-</b></div>
+      <div class="kpi"><span>입주시세 대비 할인</span><b id="p-disc">-</b></div><div class="kpi"><span>평당 실취득가</span><b id="p-py">-</b></div></div>
+      <p class="muted" style="margin-top:12px" id="p-msg"></p>
+    </div>
+  </div>
+</section>
+
+<!-- 05 단지비교 -->
+<section id="v-cmp">
+  <div class="eyebrow">SAME BASIS, CLEAR CHOICE</div><h1>단지 비교</h1>
+  <p class="lead">2~4개 매물을 같은 가정으로 놓고 총투자금·분담금·연 수익률과 위기 시나리오까지 비교해요.</p>
+  <div class="card"><h3>공통 가정</h3><div id="f-cmpS" class="grid" style="gap:0 24px"></div>
+    <p class="muted">권리가액 칸을 비워 두면 감정가 × 비례율로 계산합니다. 매물마다 분양가·입주시세가 다르면 각 칸에 직접 넣으세요(비우면 공통값).</p>
+  </div>
+  <div class="units" id="units" style="margin-top:14px"></div>
+  <div class="row noprint" style="margin-top:12px">
+    <button class="btn ghost" onclick="addUnit()">+ 매물 추가</button>
+    <button class="btn" onclick="cmpReport()">📄 비교 보고서 (인쇄·PDF)</button>
+    <button class="btn ghost" onclick="cmpCsv()">📊 엑셀(CSV)</button>
+    <button class="btn orange" onclick="toBalchuk()">🗺️ 발축이로 보내기</button>
+  </div>
+  <div class="grid" style="margin-top:16px">
+    <div class="card"><h3>연 수익률 순서</h3><div class="rank" id="rank"></div></div>
+    <div class="card"><h3>위기 시나리오 (연 수익률)</h3><table id="stress"></table></div>
+  </div>
+  <div class="card" style="margin-top:16px"><h3>항목별 비교</h3><div style="overflow-x:auto"><table id="cmpTable"></table></div><div class="note" id="cmpOp"></div></div>
+</section>
+
+<!-- 06 사업단계 -->
+<section id="v-stage">
+  <div class="eyebrow">PROJECT STAGE</div><h1>사업단계</h1>
+  <p class="lead">단계를 고르면 입주까지 남은 기간이 다른 탭에 반영되고, 매수 시 조합원 지위 승계 위험을 알려줘요.</p>
+  <div class="row noprint" style="margin-bottom:12px"><button class="btn" id="tRe" onclick="setType('재건축')">재건축</button><button class="btn ghost" id="tRd" onclick="setType('재개발')">재개발</button></div>
+  <div class="stages" id="stages"></div>
+  <div class="note warn" id="stageMsg" style="margin-top:12px"></div>
+</section>
+
+<footer>본 결과는 입력한 가정에 따른 단순 추정값이며 수익·분담금·대출 가능액·조합원 자격·사업 진행을 보장하지 않습니다. 투자 권유·세무·법률·감정평가 의견이 아니며 실제 결과는 권리관계·세금·금융비용·사업 지연·시장 변동에 따라 달라집니다. · 재건둥이 v1.0 (2026.12) · RSAR &amp; 랜드3연구소</footer>
+</main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== 상태: 탭끼리 공유, localStorage 저장 ===== */
+const LS='jaegeon.v1';
+const DEF={
+  price:47, appraisal:59.6, ratio:46.09, memberPrice:43.8, market:118, years:7, yearsMove:1.5,
+  acq:3.5, otherPct:0.5, relocPct:40, loanRate:4, holding:0.3, pyeongNew:42,
+  cash:10, income:30000, monthlyPay:0, dsr:40, rate:4.5, term:30, ltv:40, houseVal:0, houseSell:'보유', marketNow:47,
+  aprBase:38.5, aprScale:1.548, floor:9, total:15, land:18.4, landAvg:0, lw:0.5,
+  type:'재건축', stage:3,
+  shared:{ratio:46.09, memberPrice:43.8, market:118, years:7, acq:3.5},
+  units:[
+    {name:'현대8차 95동 9층', price:47, appraisal:59.59, rights:'', mp:'', mk:''},
+    {name:'한양3차 35동 4층', price:49, appraisal:60.61, rights:'', mp:'', mk:''},
+  ]
+};
+let S=load();
+function load(){try{const v=JSON.parse(localStorage.getItem(LS)||'null');if(v)return Object.assign(structuredClone(DEF),v)}catch(e){}return structuredClone(DEF)}
+function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+const $=s=>document.querySelector(s);
+const n=v=>{const x=parseFloat(v);return isFinite(x)?x:0};
+const e2=v=>!isFinite(v)?'-':(Math.abs(v)>=1?(v<0?'−':'')+Math.abs(v).toFixed(2).replace(/\.?0+$/,'')+'억':(v<0?'−':'')+Math.round(Math.abs(v)*1e4).toLocaleString()+'만');
+const pc=v=>v==null||!isFinite(v)?'-':v.toFixed(1)+'%';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),1800)}
+
+/* 입력칸 생성 — key는 S의 속성, 바뀌면 전체 재계산 */
+function fields(el,list){
+  $(el).innerHTML=list.map(([k,label,sub,unit,opts])=>{
+    const input=opts?`<select data-k="${k}">${opts.map(o=>`<option ${String(S[k])===String(o)?'selected':''}>${o}</option>`).join('')}</select>`
+      :`<input type="number" inputmode="decimal" step="any" data-k="${k}" value="${S[k]}">`;
+    return `<div class="field"><label>${label}${sub?`<small>${sub}</small>`:''}</label><div class="in">${input}<em>${unit||''}</em></div></div>`}).join('');
+}
+document.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;S[k]=e.target.tagName==='SELECT'?e.target.value:n(e.target.value);save();calc(e.target)});
+document.addEventListener('change',e=>{const k=e.target.dataset.k;if(k&&e.target.tagName==='SELECT'){S[k]=e.target.value;save();calc(e.target)}});
+function syncInputs(except){document.querySelectorAll('[data-k]').forEach(i=>{if(i!==except&&i.tagName!=='SELECT'&&document.activeElement!==i)i.value=S[i.dataset.k]})}
+
+/* ===== 공통 계산 ===== */
+function core(o){
+  const rights=o.rights!=null&&o.rights!==''?n(o.rights):o.appraisal*o.ratio/100;
+  const contrib=o.memberPrice-rights;
+  const tax=o.price*o.acq/100, other=o.price*(o.otherPct??0.5)/100;
+  const relocLoan=o.appraisal*(o.relocPct??0)/100, interest=relocLoan*(o.loanRate??0)/100*Math.max(0,o.years-(o.yearsMove??0));
+  const holding=(o.holding??0)*o.years;
+  const total=o.price+contrib+tax+other+interest+holding;
+  const profit=o.market-total;
+  const cagr=total>0&&o.market>0&&o.years>0?(Math.pow(o.market/total,1/o.years)-1)*100:null;
+  return {rights,contrib,tax,other,interest,holding,total,profit,rate:total>0?profit/total*100:0,cagr,be:total};
+}
+
+/* ===== 01 투자수익 ===== */
+fields('#f-roi',[['price','매입가','조합원 물건 매수 가격','억'],['appraisal','종전자산 감정가','모르면 03 분담금의 도우미','억'],['ratio','추정비례율','','%'],['memberPrice','조합원 분양가','희망 평형','억'],
+ ['market','입주 후 예상시세','비슷한 신축 시세','억'],['years','입주까지','06 사업단계에서 자동','년'],['yearsMove','이주까지','','년'],['acq','취득세율','1주택 9억 초과 3.5%·2주택 중과 8.4%','%'],
+ ['otherPct','중개·법무 등','매입가 대비','%'],['relocPct','이주비 대출','감정가 대비','%'],['loanRate','이주비 금리','','%'],['holding','보유세 등','연간','억']]);
+function calcRoi(){
+  const r=core(S);
+  $('#roi-total').textContent=e2(r.total);$('#roi-profit').textContent=e2(r.profit);$('#roi-rate').textContent=pc(r.rate);$('#roi-cagr').textContent=pc(r.cagr);$('#roi-be').textContent=e2(r.be);
+  $('#roi-break').innerHTML=`매입가 ${e2(S.price)} + 분담금 ${e2(r.contrib)}(권리가액 ${e2(r.rights)}) + 취득세 ${e2(r.tax)} + 부대비 ${e2(r.other)} + 이주비 이자 ${e2(r.interest)} + 보유세 ${e2(r.holding)}`;
+  $('#roi-sens').innerHTML='<tr><th>입주 시세</th><th>순이익</th><th>총투자 대비</th><th>연환산</th></tr>'+[-0.15,-0.1,-0.05,0,0.05,0.1].map(d=>{const x=core({...S,market:S.market*(1+d)});return `<tr${d===0?' style="font-weight:800"':''}><td>${d===0?'기준':(d>0?'+':'')+(d*100)+'%'} · ${e2(S.market*(1+d))}</td><td class="${x.profit<0?'':''}">${e2(x.profit)}</td><td>${pc(x.rate)}</td><td>${pc(x.cagr)}</td></tr>`}).join('');
+}
+
+/* ===== 02 자금진단 ===== */
+fields('#f-fund',[['marketNow','대상물건 현재 시세','담보가치 가정','억'],['cash','즉시 쓸 수 있는 현금','','억'],['houseVal','추가 보유주택 평가액','없으면 0','억'],['houseSell','그 주택','', '',['보유','매도']],
+ ['ltv','LTV 가정','주택 수·규제지역에 따라 입력','%'],['income','연소득','','만원'],['monthlyPay','기존 월 상환액','','만원'],['dsr','DSR 가정','','%'],['rate','대출 금리','','%'],['term','상환기간','','년']]);
+function pmt(P,r,y){const i=r/100/12,m=y*12;return i?P*i/(1-Math.pow(1+i,-m)):P/m}
+function calcFund(){
+  const r=core(S);const need=Math.max(0,r.contrib);
+  const sell=S.houseSell==='매도'?S.houseVal:0;const cash=S.cash+sell;
+  const ltvLim=S.marketNow*S.ltv/100;
+  const monthCap=Math.max(0,S.income/12*S.dsr/100-S.monthlyPay)/1e4; // 억/월
+  const unit=pmt(1,S.rate,S.term); const dsrLim=unit>0?monthCap/unit:0;
+  const lim=Math.min(ltvLim,dsrLim);
+  const loan=Math.max(0,need-cash), gap=Math.max(0,loan-lim);
+  $('#fund-need').textContent=e2(need);$('#fund-cash').textContent=e2(cash);$('#fund-loan').textContent=e2(loan);$('#fund-gap').textContent=e2(gap);
+  $('#fund-state').textContent=gap>0?'부족':loan>0?'대출로 조달 가능':'현금으로 충분';
+  $('#fund-msg').textContent=`분담금 ${e2(need)} 중 현금·매도대금 ${e2(Math.min(cash,need))}, 대출 ${e2(Math.min(loan,lim))}${gap>0?`, 부족 ${e2(gap)}`:''} · 예상 월 상환 ${Math.round(pmt(Math.min(loan,lim),S.rate,S.term)*1e4).toLocaleString()}만원`;
+  $('#fund-lim').innerHTML=`<tr><th>기준</th><th>한도</th><th>산식</th></tr><tr><td>LTV</td><td>${e2(ltvLim)}</td><td>시세 ${e2(S.marketNow)} × ${S.ltv}%</td></tr><tr><td>DSR</td><td>${e2(dsrLim)}</td><td>연소득 ${S.income.toLocaleString()}만 × ${S.dsr}% − 기존 상환, ${S.rate}%·${S.term}년</td></tr><tr style="font-weight:800"><td>적용 한도</td><td>${e2(lim)}</td><td>둘 중 낮은 값</td></tr>`;
+}
+function copyFund(){const t=`[재건둥이 자금진단]\n분담금 ${$('#fund-need').textContent} / 현금·매도 ${$('#fund-cash').textContent} / 필요 대출 ${$('#fund-loan').textContent} / 부족 ${$('#fund-gap').textContent}\n${$('#fund-msg').textContent}\n※ 비교용 가정, 실제 한도는 금융기관 심사로 확정`;navigator.clipboard?.writeText(t).then(()=>toast('복사했어요'),()=>toast('복사 실패'))}
+
+/* ===== 03 분담금 ===== */
+fields('#f-contrib',[['appraisal','종전자산 감정가','','억'],['ratio','추정비례율','','%'],['memberPrice','조합원 분양가','','억']]);
+fields('#f-apr',[['aprBase','단지·평형 평균 종전가','정비계획 공람 개별 추정액 평균','억'],['aprScale','종전총액 보정','최신 총액 ÷ 공람 당시 총액','배'],['floor','층','','층'],['total','총층','최상층 판정','층'],['land','대지지분','','평'],['landAvg','같은 평형 평균 대지지분','0이면 보정 안 함','평'],['lw','대지지분 반영비중','경험치 0.5','0~1']]);
+const FT={1:.92,2:.95,3:.97,4:.985};
+function apr(){const f=S.floor&&S.total&&S.floor>=S.total?.98:(FT[S.floor]||1);const l=S.landAvg>0&&S.land>0?1+S.lw*(S.land/S.landAvg-1):1;return {v:S.aprBase*S.aprScale*f*l,f,l}}
+function applyApr(){S.appraisal=+apr().v.toFixed(2);save();syncInputs();calc();toast('감정가에 적용했어요')}
+function calcContrib(){
+  const r=core(S);$('#c-label').textContent=r.contrib>=0?'예상 분담금':'예상 환급금';$('#c-val').textContent=e2(Math.abs(r.contrib));
+  $('#c-rights').textContent=e2(r.rights);$('#c-per').textContent=e2(S.appraisal/100);
+  const a=apr();$('#apr-out').innerHTML=`추정 감정가 <b>${e2(a.v)}</b> = ${S.aprBase} × ${S.aprScale} × 층 ${a.f}${S.floor>=S.total&&S.total?' (최상층)':S.floor<=4&&S.floor?' (저층 할인)':''} × 지분 ${a.l.toFixed(3)}<br><span class="muted">층별 효용·대지지분 비중은 경험치입니다. 조합 설문·감정평가 결과가 있으면 그 값을 쓰세요.</span>`;
+  $('#c-sens').innerHTML='<tr><th>비례율</th><th>권리가액</th><th>분담금</th></tr>'+[-20,-10,-5,0,5,10].map(d=>{const x=core({...S,ratio:S.ratio+d});return `<tr${d===0?' style="font-weight:800"':''}><td>${(S.ratio+d).toFixed(1)}%${d?` (${d>0?'+':''}${d}%p)`:''}</td><td>${e2(x.rights)}</td><td>${e2(x.contrib)}</td></tr>`}).join('');
+}
+
+/* ===== 04 프리미엄 ===== */
+fields('#f-prem',[['price','매입가','','억'],['appraisal','종전자산 감정가','','억'],['ratio','추정비례율','','%'],['memberPrice','조합원 분양가','','억'],['market','입주 후 예상시세','','억'],['pyeongNew','신축 공급평형','','평']]);
+function calcPrem(){
+  const r=core(S);const prem=S.price-r.rights;const cost=S.price+r.contrib;
+  $('#p-val').textContent=e2(prem);$('#p-rate').textContent=pc(r.rights>0?prem/r.rights*100:null);$('#p-cost').textContent=e2(cost);
+  $('#p-disc').textContent=pc(S.market>0?(1-cost/S.market)*100:null);$('#p-py').textContent=S.pyeongNew?e2(cost/S.pyeongNew):'-';
+  $('#p-msg').textContent=cost<S.market?`신축을 입주 시세보다 ${e2(S.market-cost)} 싸게 확보하는 구조예요(세금·이자 제외). 프리미엄만 보지 말고 이 할인폭과 사업 기간을 같이 보세요.`:`실취득가가 입주 시세보다 ${e2(cost-S.market)} 높아요. 프리미엄이 과한지 다시 확인하세요.`;
+}
+
+/* ===== 05 단지비교 ===== */
+function sharedFields(){fields('#f-cmpS',[['s_ratio','추정비례율','','%'],['s_memberPrice','조합원 분양가','공통','억'],['s_market','입주 후 예상시세','공통','억'],['s_years','입주까지','','년'],['s_acq','취득세율','','%']])}
+['ratio','memberPrice','market','years','acq'].forEach(k=>Object.defineProperty(S,'s_'+k,{get(){return S.shared[k]},set(v){S.shared[k]=v},enumerable:false,configurable:true}));
+function unitCalc(u){const sh=S.shared;return core({price:n(u.price),appraisal:n(u.appraisal),rights:u.rights,ratio:sh.ratio,memberPrice:u.mp!==''&&u.mp!=null?n(u.mp):sh.memberPrice,market:u.mk!==''&&u.mk!=null?n(u.mk):sh.market,years:sh.years,acq:sh.acq,otherPct:S.otherPct,relocPct:S.relocPct,loanRate:S.loanRate,yearsMove:S.yearsMove,holding:S.holding})}
+const SCEN=[['기준',{}],['비례율 −10%p',{ratio:-10}],['비례율 −20%p',{ratio:-20}],['분양가 +10%',{mpx:1.1}],['사업 2년 지연',{years:2}],['입주시세 −15%',{mkx:.85}]];
+function scen(u,s){const sh=S.shared;const mp=(u.mp!==''&&u.mp!=null?n(u.mp):sh.memberPrice)*(s.mpx||1);const mk=(u.mk!==''&&u.mk!=null?n(u.mk):sh.market)*(s.mkx||1);
+  return core({price:n(u.price),appraisal:n(u.appraisal),rights:s.ratio?'':u.rights,ratio:sh.ratio+(s.ratio||0),memberPrice:mp,market:mk,years:sh.years+(s.years||0),acq:sh.acq,otherPct:S.otherPct,relocPct:S.relocPct,loanRate:S.loanRate,yearsMove:S.yearsMove+(s.years||0),holding:S.holding})}
+function renderUnits(){
+  $('#units').innerHTML=S.units.map((u,i)=>`<div class="unit"><div class="head"><b>매물 ${String.fromCharCode(65+i)}</b>${S.units.length>2?`<button class="link" onclick="delUnit(${i})">삭제</button>`:''}</div>
+    <input class="name" value="${esc(u.name)}" placeholder="단지·동·층" oninput="S.units[${i}].name=this.value;save();calcCmp()">
+    ${[['price','매입가'],['appraisal','감정가'],['rights','권리가액(선택)'],['mp','분양가(선택)'],['mk','입주시세(선택)']].map(([k,l])=>`<div class="field"><label>${l}</label><div class="in"><input type="number" step="any" value="${u[k]??''}" oninput="S.units[${i}].${k}=this.value;save();calcCmp()"><em>억</em></div></div>`).join('')}</div>`).join('');
+}
+function addUnit(){if(S.units.length>=4)return toast('최대 4개까지 비교해요');S.units.push({name:'',price:'',appraisal:'',rights:'',mp:'',mk:''});save();renderUnits();calcCmp()}
+function delUnit(i){S.units.splice(i,1);save();renderUnits();calcCmp()}
+function valid(){return S.units.map(u=>({u,r:unitCalc(u)})).filter(x=>n(x.u.price)>0&&(n(x.u.appraisal)>0||x.u.rights!==''))}
+function opinionCmp(v){
+  if(v.length<2)return['매입가와 감정가(또는 권리가액)가 있는 매물을 2개 이상 넣으세요.'];
+  const nm=x=>x.u.name||'매물';const byT=[...v].sort((a,b)=>a.r.total-b.r.total), byC=[...v].sort((a,b)=>a.r.contrib-b.r.contrib), byY=[...v].sort((a,b)=>(b.r.cagr??-99)-(a.r.cagr??-99));
+  const o=[`총투자금은 ${nm(byT[0])}이(가) ${e2(byT[1].r.total-byT[0].r.total)} 적습니다.`];
+  if(byC[0]!==byT[0])o.push(`분담금은 ${nm(byC[0])}이(가) ${e2(byC[1].r.contrib-byC[0].r.contrib)} 적지만 매입가 차이가 더 커서 총투자금에서는 역전됩니다.`);
+  o.push(`연환산 수익률은 ${nm(byY[0])}이(가) ${pc(byY[0].r.cagr)}로 가장 높습니다.`);
+  const flips=SCEN.slice(1).filter(([l,s])=>{const w=[...v].sort((a,b)=>(scen(b.u,s).cagr??-99)-(scen(a.u,s).cagr??-99))[0];return w!==byY[0]}).map(x=>x[0]);
+  o.push(flips.length?`다만 ${flips.join(', ')}에서는 순위가 바뀝니다.`:'위기 시나리오 전부에서 순위가 그대로입니다.');
+  const byR=[...v].sort((a,b)=>b.r.rights-a.r.rights);o.push(`평형 경합 시 권리가액 순서: ${byR.map(nm).join(' > ')} (차이 ${e2(byR[0].r.rights-byR[byR.length-1].r.rights)}).`);
+  return o;
+}
+function calcCmp(){
+  const v=valid();
+  const byY=[...v].sort((a,b)=>(b.r.cagr??-99)-(a.r.cagr??-99));
+  $('#rank').innerHTML=byY.length?byY.map((x,i)=>`<div><i>${i+1}</i><b>${esc(x.u.name||'매물')}<br><span class="muted">총투자 ${e2(x.r.total)} · 순이익 ${e2(x.r.profit)}</span></b><strong>${pc(x.r.cagr)}</strong></div>`).join(''):'<p class="muted">매물을 입력하세요.</p>';
+  $('#stress').innerHTML=`<tr><th>시나리오</th>${v.map(x=>`<th>${esc(x.u.name||'매물')}</th>`).join('')}</tr>`+SCEN.map(([l,s])=>{const vals=v.map(x=>scen(x.u,s).cagr);const mx=Math.max(...vals.map(z=>z??-99));return `<tr><td>${l}</td>${vals.map(z=>`<td class="${v.length>1&&z===mx?'best':''}">${pc(z)}</td>`).join('')}</tr>`}).join('');
+  const rows=[['권리가액',x=>x.r.rights,'max'],['분담금',x=>x.r.contrib,'min'],['취득세+부대비',x=>x.r.tax+x.r.other,'min'],['이주비 이자+보유세',x=>x.r.interest+x.r.holding,'min'],['총투자금',x=>x.r.total,'min'],['순이익',x=>x.r.profit,'max'],['연환산 수익률',x=>x.r.cagr,'max','%'],['프리미엄(매입가−권리가액)',x=>n(x.u.price)-x.r.rights,'min']];
+  $('#cmpTable').innerHTML=`<tr><th></th>${v.map(x=>`<th>${esc(x.u.name||'매물')}</th>`).join('')}</tr>`+rows.map(([l,f,h,u])=>{const vals=v.map(f);const t=h==='min'?Math.min(...vals):Math.max(...vals);return `<tr><td>${l}</td>${vals.map(z=>`<td class="${v.length>1&&z===t?'best':''}">${u?pc(z):e2(z)}</td>`).join('')}</tr>`}).join('');
+  $('#cmpOp').innerHTML='<b>종합 의견</b><ul style="padding-left:18px;margin-top:4px">'+opinionCmp(v).map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>';
+}
+function cmpCsv(){
+  const v=valid();if(!v.length)return toast('매물을 입력하세요');
+  const L=[['항목',...v.map(x=>x.u.name)],['매입가',...v.map(x=>x.u.price)],['감정가',...v.map(x=>x.u.appraisal)],['권리가액',...v.map(x=>x.r.rights.toFixed(3))],['분담금',...v.map(x=>x.r.contrib.toFixed(3))],['총투자금',...v.map(x=>x.r.total.toFixed(3))],['순이익',...v.map(x=>x.r.profit.toFixed(3))],['연환산(%)',...v.map(x=>x.r.cagr?.toFixed(2))],[],['공통 비례율',S.shared.ratio],['분양가',S.shared.memberPrice],['입주시세',S.shared.market],['입주까지(년)',S.shared.years],[],['시나리오(연환산%)',...v.map(x=>x.u.name)],...SCEN.map(([l,s])=>[l,...v.map(x=>scen(x.u,s).cagr?.toFixed(2))])];
+  const csv='﻿'+L.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='재건둥이_단지비교.csv';a.click();
+}
+function cmpReport(){
+  const v=valid();if(!v.length)return toast('매물을 입력하세요');
+  const w=window.open('','_blank');if(!w)return toast('팝업을 허용해 주세요');
+  const today=new Date().toISOString().slice(0,10);
+  const th=`<tr><th></th>${v.map(x=>`<th>${esc(x.u.name||'매물')}</th>`).join('')}</tr>`;
+  const row=(l,f,h)=>{const vals=v.map(f);const t=h==='min'?Math.min(...vals):h==='max'?Math.max(...vals):null;return `<tr><td class="k">${l}</td>${vals.map(z=>`<td class="${t!=null&&v.length>1&&z===t?'hl':''}">${typeof z==='number'?e2(z):z}</td>`).join('')}</tr>`};
+  w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>재건둥이 단지 비교 보고서</title><style>@page{size:A4;margin:14mm}body{font-family:Pretendard,'Malgun Gothic',sans-serif;color:#1d2a24;font-size:12.5px;line-height:1.6;max-width:800px;margin:0 auto;padding:20px}h1{font-size:21px;margin:0}header{border-bottom:3px solid #1f3b31;padding-bottom:8px;margin-bottom:12px}h2{font-size:14px;border-left:4px solid #c9622d;padding-left:8px;margin:18px 0 6px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd5c5;padding:5px 7px;text-align:right}th{background:#f3efe4}td.k{text-align:left;background:#faf8f2;font-weight:700}td.hl{background:#e7f4ec;color:#1d7a4f;font-weight:800}.box{background:#f6f3ec;border-radius:8px;padding:8px 14px}.bar{text-align:center;background:#1f3b31;padding:8px;margin:-20px -20px 14px}.bar button{padding:6px 16px;border-radius:6px;border:0}footer{font-size:10.5px;color:#62706a;margin-top:18px;border-top:1px solid #ddd5c5;padding-top:6px}@media print{.bar{display:none}}</style></head><body>
+  <div class="bar"><button onclick="print()">인쇄 · PDF 저장</button></div>
+  <header><h1>재건축 단지 비교 보고서</h1><div style="color:#62706a">재건둥이 · 작성일 ${today}</div></header>
+  <h2>1. 결론</h2><div class="box"><ul>${opinionCmp(v).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
+  <h2>2. 공통 가정</h2><table><tr><td class="k">비례율</td><td>${S.shared.ratio}%</td><td class="k">조합원 분양가</td><td>${e2(S.shared.memberPrice)}</td></tr><tr><td class="k">입주 후 시세</td><td>${e2(S.shared.market)}</td><td class="k">입주까지</td><td>${S.shared.years}년 (이주 ${S.yearsMove}년)</td></tr><tr><td class="k">취득세</td><td>${S.shared.acq}%</td><td class="k">이주비·보유세</td><td>감정가 ${S.relocPct}% · ${S.loanRate}% · 연 ${e2(S.holding)}</td></tr></table>
+  <h2>3. 매물별 비교</h2><table>${th}${row('매입가',x=>n(x.u.price),'min')}${row('감정가',x=>n(x.u.appraisal),'max')}${row('권리가액',x=>x.r.rights,'max')}${row('분담금',x=>x.r.contrib,'min')}${row('취득세+부대비',x=>x.r.tax+x.r.other,'min')}${row('이주비 이자+보유세',x=>x.r.interest+x.r.holding,'min')}${row('총투자금',x=>x.r.total,'min')}${row('순이익',x=>x.r.profit,'max')}${row('연환산 수익률',x=>pc(x.r.cagr))}</table>
+  <h2>4. 위기 시나리오 (연환산 수익률)</h2><table>${th}${SCEN.map(([l,s])=>`<tr><td class="k">${l}</td>${v.map(x=>`<td>${pc(scen(x.u,s).cagr)}</td>`).join('')}</tr>`).join('')}</table>
+  <h2>5. 매수 전 확인</h2><div class="box"><ul><li>투기과열지구 재건축은 조합설립 이후, 재개발은 관리처분 이후 조합원 지위 양도가 제한됩니다. 매도인의 예외 요건(1세대 1주택 10년 보유·5년 거주 등)을 확인하세요.</li><li>토지거래허가구역 여부(실거주 의무·자금조달계획).</li><li>조합의 동·호별 추정 분담금, 평형 배정·동호수 추첨 기준, 이주비 조건.</li></ul></div>
+  <footer>본 보고서는 입력 가정에 따른 예비 검토이며 투자 권유나 법률·세무·감정평가 의견이 아닙니다. 권리가액은 감정평가·관리처분계획으로 확정됩니다. · 재건둥이 · RSAR &amp; 랜드3연구소</footer></body></html>`);w.document.close();
+}
+
+/* ===== 06 사업단계 ===== */
+const STG=['정비계획 수립·예정','정비구역 지정','추진위 승인','조합설립인가','사업시행인가','관리처분인가','이주·철거·착공','준공·입주'];
+const YRS=[13,11,10,8.5,6.5,4.5,3,0];
+function setType(t){S.type=t;save();renderStages()}
+function renderStages(){
+  $('#tRe').className='btn'+(S.type==='재건축'?'':' ghost');$('#tRd').className='btn'+(S.type==='재개발'?'':' ghost');
+  const lock=S.type==='재건축'?3:5;
+  $('#stages').innerHTML=STG.map((s,i)=>`<button class="stage${S.stage===i?' on':''}" onclick="pickStage(${i})"><div class="n">${i+1}</div><div><b>${s}</b>${i>=lock&&i<7?'<span class="tag red">지위양도 제한</span>':i<lock?'<span class="tag green">승계 가능</span>':''}<div class="muted">입주까지 약 ${YRS[i]}년 (서울 평균 기반 보수적 가정)</div><div class="bar"><i style="width:${(i/7)*100}%"></i></div></div></button>`).join('');
+  $('#stageMsg').innerHTML=S.stage>=lock&&S.stage<7?`<b>${STG[S.stage]} 단계 매수 주의</b> — 투기과열지구 ${S.type}은 ${STG[lock]} 이후 조합원 지위 양도가 원칙적으로 금지되어, 매도인이 예외 요건(1세대 1주택 10년 보유·5년 거주, 상속·이혼·근무지 이전 등)을 갖추지 못하면 매수인은 현금청산됩니다. 공동명의는 공유자 전원이 각각 충족해야 합니다.`:`<b>${STG[S.stage]}</b> — 조합원 지위 승계 제한 전 단계입니다. 대신 사업이 무산·지연될 위험이 크니 입주까지 기간을 넉넉히 잡으세요.`;
+}
+function pickStage(i){S.stage=i;S.years=YRS[i]||0.5;S.shared.years=S.years;S.yearsMove=Math.max(0,+(S.years-3.5).toFixed(1));save();syncInputs();renderStages();calc();toast(`입주까지 ${S.years}년으로 반영했어요`)}
+
+/* ===== 발축이 연결 ===== */
+const b64e=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d=s=>JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/')))));
+function toBalchuk(){
+  const v=valid();if(!v.length)return toast('매물을 입력하세요');
+  const d={ratio:S.shared.ratio,memberPrice:S.shared.memberPrice,marketValue:S.shared.market,yearsTotal:S.shared.years,units:v.map(x=>({label:x.u.name,price:n(x.u.price),official:n(x.u.appraisal)||(x.r.rights/S.shared.ratio*100)}))};
+  window.open('https://balchuk.land3lab.com/?tab=cmp#cmp='+b64e(d),'_blank','noopener');
+}
+function importFromHash(){
+  const m=location.hash.match(/[#&]d=([^&]+)/);if(!m)return;
+  try{const d=b64d(m[1]);
+    if(d.units?.length){S.units=d.units.slice(0,4).map(u=>({name:u.label||'',price:u.price??'',appraisal:u.appraisal??'',rights:'',mp:'',mk:''}))}
+    ['ratio','memberPrice'].forEach(k=>{if(d[k]!=null){S.shared[k]=d[k];S[k]=d[k]}});
+    if(d.marketValue!=null){S.shared.market=d.marketValue;S.market=d.marketValue}
+    if(d.yearsTotal!=null){S.shared.years=d.yearsTotal;S.years=d.yearsTotal}
+    if(d.units?.[0]){S.price=d.units[0].price;S.appraisal=d.units[0].appraisal}
+    save();history.replaceState(null,'',location.pathname);setTimeout(()=>{show('cmp');toast('발축이에서 매물을 받아왔어요')},50);
+  }catch(e){console.warn(e)}
+}
+
+/* ===== 탭 ===== */
+function show(v){document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));window.scrollTo(0,0);try{history.replaceState(null,'','#'+v)}catch(e){}}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+
+function calc(except){
+  // 단지비교 공통값과 개별 탭 값을 서로 맞춘다(마지막으로 바꾼 쪽 기준)
+  const k=except?.dataset?.k;
+  if(k&&k.startsWith('s_')){const b=k.slice(2);if(b==='market')S.market=S.shared.market;else if(b==='years')S.years=S.shared.years;else S[b]=S.shared[b]}
+  else if(k&&['ratio','memberPrice','market','years','acq'].includes(k))S.shared[k]=S[k];
+  save();syncInputs(except);calcRoi();calcFund();calcContrib();calcPrem();calcCmp();
+}
+importFromHash();
+sharedFields();renderUnits();renderStages();calc();
+const h=location.hash.slice(1);if(['dongne','roi','fund','contrib','prem','cmp','stage'].includes(h))show(h);
+</script>
+</body>
+</html>

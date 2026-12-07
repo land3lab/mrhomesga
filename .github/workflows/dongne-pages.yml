@@ -7,6 +7,7 @@ on:
     paths:
       - "dongne/**"
       - "callnote/**"
+      - "jaegeon/**"
       - ".github/workflows/dongne-pages.yml"
   workflow_run:
     # dongne-auto.yml이 봇 계정으로 auto.json을 커밋·push하면 그 push는
@@ -74,6 +75,8 @@ jobs:
           fi
           # 통화노트 앱은 /callnote/ 하위 경로로 함께 배포 (키 주입 불필요 — 사용자가 앱 안에서 입력)
           cp -r callnote _site_build/callnote
+          # 재건둥이 계산기(투자수익·자금진단·분담금·프리미엄·단지비교·사업단계)는 /jaegeon/ 하위 경로로 배포
+          cp -r jaegeon _site_build/jaegeon
 
       - uses: actions/upload-pages-artifact@v4
         with:
