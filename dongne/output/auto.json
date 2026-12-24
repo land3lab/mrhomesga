@@ -1,18 +1,6 @@
 [
   {
     "name": "본오동",
-    "newAptName": "그랑시티자이2차",
-    "newAptPrice": 108500,
-    "newAptPy": 3096,
-    "jeonseNew": 47000,
-    "dongAptName": "우성",
-    "dongAptPrice": 50000,
-    "dongAptPy": 1947,
-    "jeonseDong": 35000,
-    "rebuildAptName": "월드",
-    "rebuildAptPrice": 38000,
-    "rebuildAptPy": 2346,
-    "stores": 3453,
-    "autoUpdatedAt": "2026-12-02"
+    "autoUpdatedAt": "2026-12-24"
   }
 ]
