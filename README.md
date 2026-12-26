@@ -139,8 +139,8 @@ Actions 무료 사용량 월 2,000분 제공, 이 작업은 1회 실행에 1~2�
 (Tistory/Instagram/Threads/Facebook/Imgbb 키는 여기 등록할 필요 없습니다 — 발행은 아래처럼 항상 로컬에서 사람이 직접 실행합니다.)
 
 **2) 자동/수동 실행**
-- 매일 08:00, 18:00(KST)에 자동 실행됩니다 (`.github/workflows/daily-draft.yml`의 `cron` 값으로 조정 가능)
-- 지금 바로 테스트하려면: 저장소 **Actions 탭 → "부동산 뉴스 초안 자동 생성" → Run workflow**
+- ⏸️ 2026-12-26: 자동 초안 생성 중단 — 워크플로 "부동산 뉴스 초안 자동 생성"을 GitHub Actions에서 비활성화(`disabled_manually`)했습니다(비활성화 상태에서는 `schedule` 크론도 실행되지 않습니다). 기존 초안 매니페스트·이미지(`output/pending`, `output/blog_images`, `output/card_news`)도 모두 삭제했습니다.
+- 다시 사용하려면 저장소 **Actions 탭 → "부동산 뉴스 초안 자동 생성" → Enable workflow** 로 재활성화한 뒤 **Run workflow** 로 수동 실행하면 됩니다.
 
 **3) 결과 검토**
 생성된 초안(`output/pending/`, `output/blog_images/`, `output/card_news/`)은 워크플로가
