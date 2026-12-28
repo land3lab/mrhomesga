@@ -1096,7 +1096,7 @@ function __scopes__() {
 "use strict";
 
 /* ══════════════ 저장소 ══════════════ */
-const APP_VERSION = "2026.12.04-4"; // 배포 버전 (설정에 표시 — 업데이트 확인용)
+const APP_VERSION = "2026.12.28-1"; // 배포 버전 (설정에 표시 — 업데이트 확인용)
 const LS_RECORDS = "callnote_records";
 const LS_SETTINGS = "callnote_settings";
 const LS_DELETES = "callnote_pending_deletes"; // 시트에 아직 반영 못 한 삭제 id 목록
@@ -1105,14 +1105,85 @@ const LS_DRAFT = "callnote_draft"; // 작성 중(미저장) 임시저장 — 정
 function loadRecords() {
   try { return JSON.parse(localStorage.getItem(LS_RECORDS)) || []; } catch { return []; }
 }
-function saveRecords(list) { localStorage.setItem(LS_RECORDS, JSON.stringify(list)); }
 function loadSettings() {
   try { return JSON.parse(localStorage.getItem(LS_SETTINGS)) || {}; } catch { return {}; }
 }
-function saveSettings(s) { localStorage.setItem(LS_SETTINGS, JSON.stringify(s)); }
+
+/* ── 여러 화면이 같은 저장소를 함께 쓴다 ──
+   안드로이드 앱에서는 "앱 화면"과 "통화 후 백그라운드 자동정리 화면(MonitorService)"이 동시에 떠 있고,
+   둘 다 같은 localStorage를 쓴다. 각자 메모리에 든 목록·설정을 통째로 덮어쓰면 상대가 저장한
+   상담카드·설정이 사라지므로, 저장할 때는 "내가 바꾼 것"만 저장소의 최신 내용에 합친다. */
+const LS_REV = "callnote_rev"; // 저장할 때마다 바뀌는 표식 — 다른 화면이 변경을 알아채는 용도
+let recordsBase = new Map();   // id → 마지막으로 읽거나 저장한 시점의 내용(JSON)
+let settingsBase = {};         // 마지막으로 읽거나 저장한 시점의 설정
+let lastSeenRev = null;
+function bumpRev() {
+  try { lastSeenRev = Date.now() + "-" + Math.random().toString(36).slice(2, 8); localStorage.setItem(LS_REV, lastSeenRev); } catch {}
+}
+// 내 목록(list)과 저장소의 최신 목록을 합친다. 내가 고치거나 추가·삭제한 카드는 내 것을,
+// 내가 건드리지 않은 카드는 저장소 것을(다른 화면이 추가·수정·삭제했을 수 있음) 따른다.
+function mergeRecords(list) {
+  const stored = loadRecords();
+  const storedById = new Map(stored.map(r => [r.id, r]));
+  const mineIds = new Set(list.map(r => r.id));
+  const out = [];
+  list.forEach(r => {
+    const json = JSON.stringify(r);
+    const touched = recordsBase.get(r.id) !== json; // 새로 만들었거나 고친 카드
+    if (touched) { out.push(r); return; }
+    const other = storedById.get(r.id);
+    if (!other) return;                              // 다른 화면에서 삭제됨
+    out.push(JSON.stringify(other) === json ? r : other);
+  });
+  stored.forEach(r => { if (!mineIds.has(r.id) && !recordsBase.has(r.id)) out.push(r); }); // 다른 화면이 추가
+  return out;
+}
+function adoptRecords(list, merged) {
+  list.length = 0;
+  merged.forEach(r => list.push(r));
+  recordsBase = new Map(merged.map(r => [r.id, JSON.stringify(r)]));
+}
+function saveRecords(list) {
+  const merged = mergeRecords(list);
+  localStorage.setItem(LS_RECORDS, JSON.stringify(merged)); // 공간 부족이면 여기서 예외 — 목록은 그대로 둔다
+  adoptRecords(list, merged);
+  bumpRev();
+}
+function mergeSettings(s) {
+  const merged = loadSettings();
+  new Set(Object.keys(s).concat(Object.keys(settingsBase))).forEach(k => {
+    if (JSON.stringify(s[k]) === JSON.stringify(settingsBase[k])) return; // 내가 바꾸지 않은 항목
+    if (k in s) merged[k] = s[k]; else delete merged[k];
+  });
+  return merged;
+}
+function adoptSettings(s, merged) {
+  Object.keys(s).forEach(k => { if (!(k in merged)) delete s[k]; });
+  Object.assign(s, merged);
+  settingsBase = JSON.parse(JSON.stringify(merged));
+}
+function saveSettings(s) {
+  const merged = mergeSettings(s);
+  localStorage.setItem(LS_SETTINGS, JSON.stringify(merged));
+  adoptSettings(s, merged);
+  bumpRev();
+}
+// 다른 화면이 저장한 내용을 내 메모리로 가져온다. 바뀐 것이 있으면 true.
+function syncFromStorage() {
+  try {
+    lastSeenRev = localStorage.getItem(LS_REV);
+    const beforeRecords = JSON.stringify(records), beforeSettings = JSON.stringify(settings);
+    adoptRecords(records, mergeRecords(records));
+    adoptSettings(settings, mergeSettings(settings));
+    return beforeRecords !== JSON.stringify(records) || beforeSettings !== JSON.stringify(settings);
+  } catch { return false; }
+}
 
 let records = loadRecords();
 let settings = loadSettings();
+recordsBase = new Map(records.map(r => [r.id, JSON.stringify(r)]));
+settingsBase = JSON.parse(JSON.stringify(settings));
+try { lastSeenRev = localStorage.getItem(LS_REV); } catch {}
 
 /* ══════════════ 상담 카드 필드 정의 ══════════════ */
 const FIELDS = [
@@ -1837,6 +1908,7 @@ async function inboxAdd(file, caller, note) {
   const rec = { id, name: file.name || "통화녹음.m4a", mime: file.type || guessMime(file), size: file.size,
     receivedAt: Date.now(), phone: (caller && caller.phone) || "", contactName: (caller && caller.contactName) || "", note: note || "", blob: file };
   try { await idbPut(rec); } catch { /* 저장 실패해도 이후 흐름은 진행 */ }
+  bumpRev(); // 다른 화면(앱 화면 ↔ 백그라운드)의 대기함도 새로 고쳐지게 알린다
   await inboxRefresh();
   return id;
 }
@@ -1997,10 +2069,10 @@ function geminiSchema(withTranscript) {
 // 지정 모델이 404/미지원이면 다음 후보로 넘어가고, 성공한 모델을 기억한다.
 const MODEL_FALLBACKS = [
   "gemini-flash-latest",   // 항상 최신 flash를 가리키는 별칭 (권장 기본)
-  "gemini-2.5-flash",
-  "gemini-2.0-flash",
-  "gemini-2.5-flash-lite",
-  "gemini-2.0-flash-001",
+  "gemini-3.8-flash",
+  "gemini-3.6-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-2.5-flash",      // 구글이 3.5-flash-lite로 자동 연결 (2.0 계열은 2026-06 종료되어 제외)
 ];
 
 async function callGemini(parts, withTranscript) {
@@ -3421,6 +3493,7 @@ function alreadyHandledRecording(name) {
 window.__nativeShareEnd = async () => {
   if (!nativeShare) return;
   const share = nativeShare; nativeShare = null;
+  syncFromStorage(); // 앱 화면에서 바꾼 설정(자동변환·API 키 등)과 저장한 카드를 먼저 반영
   if (alreadyHandledRecording(share.name)) return; // 중복 처리 방지(백그라운드 + 탭)
   try {
     const bin = atob(share.parts.join(""));
@@ -3479,6 +3552,7 @@ el("inbox-convert-selected").onclick = () => {
 };
 
 function enqueueInboxConversions(ids, automatic) {
+  syncFromStorage();
   if (automatic && settings.conversionMode !== "auto") return;
   if (settings.aiBillingBlocked) {
     showToast("💳 Gemini 잔액 부족으로 변환이 중지됐습니다. ⚙️ 설정에서 결제 상태를 확인해 주세요.");
@@ -3570,6 +3644,7 @@ async function drainConversionQueue() {
   try {
     while (conversionTasks.length) {
       const task = conversionTasks.shift();
+      syncFromStorage(); // 다른 화면에서 이미 정리했거나 설정을 바꿨을 수 있다
       if (task.automatic && settings.conversionMode !== "auto") continue;
       if (settings.aiBillingBlocked) break;
       const autoSave = !!task.automatic && settings.conversionMode === "auto";
@@ -3581,12 +3656,20 @@ async function drainConversionQueue() {
         " · 남은 " + conversionTasks.length + "건");
       try {
         const res = await convertInboxRecording(task.id, autoSave);
+        if (settings.lastConversionError) { delete settings.lastConversionError; saveSettings(settings); }
         if (res && res.skipped) { skipped++; continue; }
         completed++;
         if (autoSave) autoSaved++;
       } catch (err) {
         const info = friendlyAiError(err);
         showStatus("inbox-status", "err", info.friendly);
+        // 백그라운드 자동정리는 화면이 없어 오류가 보이지 않는다 — 기록해 두었다가 앱 화면에서 보여준다
+        try {
+          settings.lastConversionError = { at: Date.now(),
+            who: (item && (item.phone || item.contactName || item.name)) || "통화 녹음",
+            friendly: info.friendly, detail: String(info.detail || "").slice(0, 300) };
+          saveSettings(settings);
+        } catch {}
         if (settings.aiBillingBlocked || /HTTP 429|RESOURCE_EXHAUSTED|quota exceeded/i.test((err && err.message) || "")) {
           conversionTasks.length = 0; // 잔액·한도 부족 시 반복 재시도 방지
           if (settings.aiBillingBlocked) showToast("💳 잔액 부족으로 변환이 중지됐습니다. 실패한 녹음은 대기함에 남아 있습니다.");
@@ -3623,6 +3706,32 @@ renderList();
 checkShared();
 refreshConnSummary();
 inboxRefresh(); // 지난번에 정리 안 하고 남겨둔 통화 녹음 대기함 복원
+
+/* ══════════════ 다른 화면이 저장한 변경 반영 ══════════════
+   통화 후 자동정리는 화면 없는 백그라운드에서 저장된다. 열려 있는 앱 화면이 그 카드를 바로
+   보여주도록(그리고 옛 목록으로 덮어쓰지 않도록) 저장소가 바뀌면 목록·대기함을 다시 그린다. */
+function showLastConversionError() {
+  const e = settings.lastConversionError;
+  if (!e || conversionBusy || Date.now() - e.at > 3 * 24 * 60 * 60 * 1000) return;
+  showStatus("inbox-status", "err", "⚠️ 자동 정리 실패 (" + fmtDate(e.at) + " · " + e.who + ") — " + e.friendly +
+    (e.detail ? " [" + e.detail + "]" : "") + " 녹음은 대기함에 남아 있으니 선택해서 다시 변환해 주세요.");
+}
+function refreshFromOtherScreen() {
+  let rev = null;
+  try { rev = localStorage.getItem(LS_REV); } catch { return; }
+  if (rev === lastSeenRev) return;
+  const changed = syncFromStorage();
+  inboxRefresh().then(showLastConversionError);
+  if (!changed) return;
+  renderList();
+  el("conversion-mode").value = settings.conversionMode === "auto" ? "auto" : "select";
+  updateConversionModeStatus();
+  refreshConnSummary();
+}
+window.addEventListener("storage", e => { if (!e.key || e.key === LS_REV) refreshFromOtherScreen(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshFromOtherScreen(); });
+setInterval(refreshFromOtherScreen, 3000);
+setTimeout(showLastConversionError, 1500);
 autoCheckSheetConnection(); // 시트 연결 자동 점검 → 문제 시 상단 경고 배너
 /* ══════════════ 이용권 (30일 무료 체험 + 이용코드) ══════════════ */
 // RSAR 라이선스 서버 웹 앱 URL — 판매자(RSAR)의 '매통이 라이선스' 시트와 연결됨.
