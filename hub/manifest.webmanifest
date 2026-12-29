@@ -1,0 +1,18 @@
+{
+  "name": "내 앱 프롬프트 보관함 — App Blueprint Hub",
+  "short_name": "앱프롬프트허브",
+  "description": "내가 만든 70개 앱의 피클·뮤즈 원샷 프롬프트, 풀스택 재현 스펙, 미니앱 스토어 등록 패키지",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#12382d",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

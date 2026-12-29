@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#12382d" />
+  <title>내 앱 프롬프트 보관함 &amp; 레지스트리 — App Blueprint Hub</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --brand: #12382d;
+      --brand-2: #0f766e;
+      --accent: #f3c52f;
+      --direct-bg: #dcfce7; --direct-ink: #166534;
+      --lite-bg: #fef3c7;   --lite-ink: #92400e;
+      --pc-bg: #dbeafe;     --pc-ink: #1e40af;
+      --radius: 16px;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+
+    /* Header */
+    .hero {
+      background: linear-gradient(135deg, #0d2b22 0%, #12382d 55%, #0f5f58 100%);
+      color: #fff;
+      padding: 28px 20px 24px;
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; }
+    .hero-top {
+      display: flex; flex-wrap: wrap; gap: 16px;
+      justify-content: space-between; align-items: flex-start;
+    }
+    .hero h1 {
+      margin: 0; font-size: clamp(22px, 3.2vw, 32px); font-weight: 850; letter-spacing: -0.03em;
+    }
+    .hero p {
+      margin: 6px 0 0; opacity: 0.86; font-size: 14px; max-width: 680px;
+    }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 9px 14px; border-radius: 10px; border: 1px solid transparent;
+      font-size: 13px; font-weight: 700; transition: all .15s ease;
+    }
+    .btn-primary { background: var(--accent); color: #17150c; }
+    .btn-primary:hover { filter: brightness(0.95); }
+    .btn-ghost { background: rgba(255,255,255,0.12); color: #fff; border-color: rgba(255,255,255,0.22); }
+    .btn-ghost:hover { background: rgba(255,255,255,0.2); }
+    .btn-outline { background: var(--surface); color: var(--ink); border-color: var(--border); }
+    .btn-outline:hover { background: var(--surface-2); border-color: #cbd5e1; }
+    .btn-brand { background: var(--brand); color: #fff; }
+    .btn-brand:hover { background: #194d3e; }
+
+    /* Stats */
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px; margin-top: 18px;
+    }
+    .stat {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 12px; padding: 12px 14px;
+    }
+    .stat .k { font-size: 12px; opacity: 0.8; }
+    .stat .v { font-size: 22px; font-weight: 850; margin-top: 2px; }
+    .stat .s { font-size: 11px; opacity: 0.72; }
+
+    /* Toolbar */
+    .toolbar-wrap {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(244, 246, 248, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+    }
+    .toolbar {
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .search-row {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    }
+    .search-box {
+      flex: 1; min-width: 220px; position: relative;
+    }
+    .search-box input {
+      width: 100%; padding: 10px 14px 10px 38px;
+      border-radius: 11px; border: 1px solid var(--border);
+      background: var(--surface); font-size: 14px; outline: none;
+    }
+    .search-box input:focus { border-color: var(--brand-2); box-shadow: 0 0 0 3px rgba(15,118,110,0.12); }
+    .search-box::before {
+      content: '🔍'; position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 14px;
+    }
+    .pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .pill {
+      padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--ink); font-size: 12.5px; font-weight: 650;
+      transition: all .12s;
+    }
+    .pill:hover { border-color: #94a3b8; }
+    .pill.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+    .pill.top10.active { background: #b45309; border-color: #b45309; }
+
+    /* Grid */
+    main { padding: 20px; }
+    .meta-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 14px; font-size: 13px; color: var(--muted);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+      box-shadow: var(--shadow);
+      display: flex; flex-direction: column;
+      transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .card:hover { transform: translateY(-3px); box-shadow: 0 14px 32px rgba(15,23,42,0.1); }
+    .thumb {
+      position: relative; height: 158px; background: #1e293b; overflow: hidden;
+      cursor: pointer;
+    }
+    .thumb img {
+      width: 100%; height: 100%; object-fit: cover; object-position: top;
+      display: block; transition: transform .3s ease;
+    }
+    .card:hover .thumb img { transform: scale(1.03); }
+    .thumb-fallback {
+      width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+      color: #cbd5e1; font-size: 36px; font-weight: 800;
+    }
+    .badges-top {
+      position: absolute; top: 10px; left: 10px; right: 10px;
+      display: flex; justify-content: space-between; gap: 6px; pointer-events: none;
+    }
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 750;
+      backdrop-filter: blur(6px);
+    }
+    .badge-direct { background: var(--direct-bg); color: var(--direct-ink); }
+    .badge-lite   { background: var(--lite-bg);   color: var(--lite-ink); }
+    .badge-pc     { background: var(--pc-bg);     color: var(--pc-ink); }
+    .badge-reg    { background: #16a34a; color: #fff; }
+    .badge-cat    { background: rgba(15,23,42,0.72); color: #fff; }
+
+    .card-body { padding: 14px 16px 16px; display: flex; flex-direction: column; flex: 1; }
+    .card-title { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
+    .card-sub { margin: 4px 0 10px; font-size: 13px; color: var(--muted); flex: 1; }
+    .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+    .tag {
+      font-size: 11px; padding: 2px 8px; border-radius: 6px;
+      background: #f1f5f9; color: #475569; font-weight: 600;
+    }
+    .card-actions { display: flex; gap: 6px; }
+    .card-actions button { flex: 1; justify-content: center; padding: 8px 10px; font-size: 12.5px; }
+
+    /* Modal */
+    .overlay {
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(15, 23, 42, 0.62); backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .overlay.open { display: flex; }
+    .modal {
+      background: var(--surface); border-radius: 18px; width: 100%; max-width: 860px;
+      max-height: 92vh; display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.3);
+    }
+    .modal-head {
+      padding: 16px 20px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .modal-head h2 { margin: 0; font-size: 20px; font-weight: 850; }
+    .close-btn {
+      background: #f1f5f9; border: none; width: 34px; height: 34px; border-radius: 10px;
+      font-size: 18px; color: var(--ink);
+    }
+    .modal-body { padding: 18px 20px 24px; overflow-y: auto; flex: 1; }
+    .tabs {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px;
+      border-bottom: 1px solid var(--border); padding-bottom: 10px;
+    }
+    .tab-btn {
+      padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--muted); font-size: 13px; font-weight: 700;
+    }
+    .tab-btn.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+    .prompt-box {
+      background: #0f172a; color: #e2e8f0; border-radius: 12px;
+      padding: 16px; font-family: 'Consolas', 'D2Coding', monospace;
+      font-size: 13px; line-height: 1.65; white-space: pre-wrap; word-break: break-word;
+      max-height: 360px; overflow-y: auto;
+    }
+    .info-box {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 16px; margin-top: 12px; font-size: 13.5px;
+    }
+    .info-box h4 { margin: 0 0 8px; font-size: 14px; }
+    .info-box ul { margin: 0; padding-left: 18px; }
+    .info-box li { margin-bottom: 4px; }
+    .row-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .meta-grid { display: grid; gap: 10px; }
+    .meta-item {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px;
+    }
+    .meta-item .lbl { font-size: 11.5px; color: var(--muted); font-weight: 700; margin-bottom: 4px; display: flex; justify-content: space-between; }
+    .meta-item .val { font-size: 13.5px; white-space: pre-wrap; }
+    .preview-shot {
+      width: 100%; max-height: 220px; object-fit: cover; object-position: top;
+      border-radius: 12px; border: 1px solid var(--border); margin-bottom: 14px;
+    }
+
+    /* Form */
+    .form-grid { display: grid; gap: 12px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
+    label.field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; }
+    label.field input, label.field select, label.field textarea {
+      padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border);
+      font-weight: 400; background: #fff;
+    }
+    label.field textarea { min-height: 90px; resize: vertical; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: #0f172a; color: #fff; padding: 11px 18px; border-radius: 999px;
+      font-size: 13.5px; font-weight: 700; opacity: 0; pointer-events: none;
+      transition: all .2s ease; z-index: 200; box-shadow: 0 12px 28px rgba(0,0,0,0.28);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .empty {
+      text-align: center; padding: 60px 20px; color: var(--muted);
+      background: var(--surface); border-radius: var(--radius); border: 1px dashed var(--border);
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <div class="hero-top">
+        <div>
+          <h1>📦 내 앱 프롬프트 보관함 &amp; 레지스트리</h1>
+          <p>지금까지 만든 70개 앱을 <strong>피클(Pickle) · 메타 뮤즈(Meta Muse)</strong>와 <strong>Claude · Codex · Antigravity</strong>에서 그대로 다시 만들고, 미니앱 스토어에 바로 등록할 수 있도록 정리한 올인원 허브입니다.</p>
+        </div>
+        <div class="hero-actions">
+          <button class="btn btn-primary" id="btnAddApp">＋ 새 앱 등록</button>
+          <button class="btn btn-ghost" id="btnGuide">📚 피클·뮤즈 &amp; 스토어 가이드</button>
+          <button class="btn btn-ghost" id="btnExportJson">💾 JSON 백업</button>
+          <button class="btn btn-ghost" id="btnImportJson">📂 JSON 복원</button>
+          <button class="btn btn-ghost" id="btnExportMd">📄 전체 MD 내보내기</button>
+          <input type="file" id="importFile" accept=".json" style="display:none" />
+        </div>
+      </div>
+      <div class="stats" id="statsBar"></div>
+    </div>
+  </header>
+
+  <section class="toolbar-wrap">
+    <div class="wrap toolbar">
+      <div class="search-row">
+        <div class="search-box">
+          <input type="search" id="searchInput" placeholder="앱 이름, 기능, 태그로 검색 (예: 재건축, 경매, 매한장, 카드뉴스, 골프...)" />
+        </div>
+        <div class="pills" id="compatPills">
+          <button class="pill active" data-compat="all">전체 호환성</button>
+          <button class="pill" data-compat="direct">🟢 피클·뮤즈 즉시</button>
+          <button class="pill" data-compat="lite">🟡 라이트 가능</button>
+          <button class="pill" data-compat="pc">🔵 PC·풀스택</button>
+          <button class="pill top10" data-compat="top10">🏆 스토어 추천 TOP 10</button>
+          <button class="pill" data-compat="registered">✅ 등록 완료만</button>
+        </div>
+      </div>
+      <div class="pills" id="catPills"></div>
+    </div>
+  </section>
+
+  <main class="wrap">
+    <div class="meta-bar">
+      <span id="resultCount">불러오는 중...</span>
+      <span>💡 카드를 누르면 <strong>피클·뮤즈 원샷 프롬프트</strong> / <strong>풀스택 재현 프롬프트</strong> / <strong>스토어 등록 패키지</strong>를 원클릭 복사할 수 있습니다.</span>
+    </div>
+    <div class="grid" id="appGrid"></div>
+  </main>
+
+  <!-- Detail Modal -->
+  <div class="overlay" id="detailOverlay">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h2 id="mTitle">앱 이름</h2>
+          <div id="mSub" style="font-size:13px;color:var(--muted);margin-top:2px;"></div>
+        </div>
+        <button class="close-btn" id="closeDetail">✕</button>
+      </div>
+      <div class="modal-body" id="detailBody"></div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Modal -->
+  <div class="overlay" id="editOverlay">
+    <div class="modal" style="max-width:680px">
+      <div class="modal-head">
+        <h2 id="editModalTitle">＋ 새 앱 프롬프트 등록</h2>
+        <button class="close-btn" id="closeEdit">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="appForm" class="form-grid">
+          <input type="hidden" id="fId" />
+          <div class="form-row">
+            <label class="field">앱 이름 *<input id="fName" required placeholder="예: 재건축 분담금 계산기" /></label>
+            <label class="field">카테고리 *
+              <select id="fCategory"></select>
+            </label>
+          </div>
+          <div class="form-row">
+            <label class="field">한 줄 요약 *<input id="fTagline" required placeholder="예: 비례율별 분담금과 수익률 즉시 계산" /></label>
+            <label class="field">피클·뮤즈 호환성 *
+              <select id="fCompat">
+                <option value="direct">🟢 피클·뮤즈 즉시 100% 가능</option>
+                <option value="lite">🟡 피클·뮤즈 라이트 버전 가능</option>
+                <option value="pc">🔵 PC·풀스택 전용 (피클 보조앱)</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">상세 설명 *<textarea id="fSummary" required placeholder="이 앱이 무엇을 해결하고 어떤 흐름으로 동작하는지 적어주세요."></textarea></label>
+          <label class="field">핵심 기능 (한 줄에 하나씩)<textarea id="fFeatures" placeholder="기능 1&#10;기능 2&#10;기능 3"></textarea></label>
+          <div class="form-row">
+            <label class="field">권장 기술 스택<input id="fStack" placeholder="예: 단일 HTML PWA / Next.js" /></label>
+            <label class="field">태그 (쉼표 구분)<input id="fTags" placeholder="예: 재건축, 계산기, 부동산" /></label>
+          </div>
+          <label class="field">원본 로컬 경로 (선택)<input id="fLocalPath" placeholder="예: C:\Users\win10\src\..." /></label>
+          <label class="field">🥒 피클·뮤즈 원샷 프롬프트 (비워두면 위 정보로 자동 생성)
+            <textarea id="fPicklePrompt" style="min-height:110px"></textarea>
+          </label>
+          <label class="field">🛠️ 풀스택 재현 프롬프트 (비워두면 위 정보로 자동 생성)
+            <textarea id="fFullstackPrompt" style="min-height:110px"></textarea>
+          </label>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">
+            <button type="button" class="btn btn-outline" id="cancelEdit">취소</button>
+            <button type="submit" class="btn btn-brand">💾 저장하기</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Guide Modal -->
+  <div class="overlay" id="guideOverlay">
+    <div class="modal" style="max-width:760px">
+      <div class="modal-head">
+        <h2>📚 피클(Pickle) · 메타 뮤즈(Meta Muse) 제작 &amp; 등록 가이드</h2>
+        <button class="close-btn" id="closeGuide">✕</button>
+      </div>
+      <div class="modal-body" style="font-size:14px;line-height:1.7;">
+        <div class="info-box" style="margin-top:0">
+          <h4>1️⃣ 가장 효율적인 3트랙 제작 전략</h4>
+          <ul>
+            <li><strong>🟢 피클·뮤즈 즉시 가능 (44개)</strong>: 계산기, 체크리스트, 매물소개서, 카드뉴스, 임장 가이드, 대시보드 → 프롬프트만 붙여넣으면 1분 만에 동일하게 완성!</li>
+            <li><strong>🟡 피클·뮤즈 라이트 가능 (18개)</strong>: 공공API·지도·DB·음성인식이 필요한 앱 → 피클에서는 붙여넣기/수동입력 라이트 버전으로 즉시 쓰고, 풀버전은 Claude/Codex/Antigravity에 풀스택 프롬프트 투입.</li>
+            <li><strong>🔵 PC·풀스택 전용 (8개)</strong>: PC 카톡 자동전송, 단체문자 서버, FFmpeg 쇼츠/모션, SNS 예약발행 → PC에서 원본 재현 프롬프트로 구축하고, 피클에는 기획·체크리스트 보조 미니앱 등록.</li>
+          </ul>
+        </div>
+        <div class="info-box">
+          <h4>2️⃣ 피클 · 뮤즈에서 똑같이 만드는 3단계 공식</h4>
+          <ul>
+            <li><strong>Step 1</strong>: 앱 카드 클릭 → <strong>[🥒 피클·뮤즈 프롬프트 복사]</strong> → 피클/뮤즈 채팅창에 붙여넣기.</li>
+            <li><strong>Step 2</strong>: 생성된 앱을 눌러보고 1~2회 대화형 미세조정 (예: <em>"결과 숫자를 상단에 크게 고정해줘"</em>, <em>"카톡 공유용 복사 버튼 추가해줘"</em>).</li>
+            <li><strong>Step 3</strong>: 자주 쓰는 앱은 미니앱 상단 <code>⋯ → [탭에 추가]</code>로 하단 탭 고정!</li>
+          </ul>
+        </div>
+        <div class="info-box">
+          <h4>3️⃣ 피클 미니앱 스토어(마켓플레이스) 등록 &amp; 심사 통과 체크리스트</h4>
+          <ul>
+            <li><strong>개인정보 0% 확인</strong>: 실제 고객·동문 전화번호, API 키가 남아있지 않고 가상 예시 데이터만 있는지 확인.</li>
+            <li><strong>등록 메타데이터 복붙</strong>: 각 앱의 <strong>[🏪 등록 패키지]</strong> 탭에서 등록명·한 줄 소개·상세 설명·태그를 원클릭 복사.</li>
+            <li><strong>공유 링크 활용</strong>: 스토어 공개 전에도 <code>⋯ → [공유] → [보기 전용 링크]</code>로 고객에게 브리핑(관악ZIP·매한장·매도브리핑), <code>[함께 쓰기]</code>로 동문 RSVP(동문 일정 신청·골프포럼)로 바로 사용 가능!</li>
+            <li><strong>진행률 기록</strong>: 각 앱 상세 창의 <strong>[✅ 스토어 등록 완료 체크]</strong>를 누르면 상단 대시보드에 누적 등록 현황이 자동 저장됩니다.</li>
+          </ul>
+        </div>
+        <div class="info-box">
+          <h4>4️⃣ 이 보관함 자체를 내 PC·스마트폰 앱으로 등록하기 (PWA)</h4>
+          <ul>
+            <li><strong>PC</strong>: 폴더의 <code>열기.bat</code> 실행 → Chrome/Edge 주소창 오른쪽 <strong>[앱 설치]</strong> 클릭.</li>
+            <li><strong>스마트폰</strong>: 이 폴더를 GitHub Pages 또는 Vercel에 올린 뒤 홈 화면에 추가하면 이동 중에도 70개 앱 프롬프트를 바로 꺼내 피클·뮤즈에 붙여넣을 수 있습니다.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">복사되었습니다!</div>
+
+  <script src="./data/apps.js"></script>
+  <script>
+    const LS_CUSTOM = 'abh_custom_apps_v1';
+    const LS_REG = 'abh_registered_ids_v1';
+    const TOP10_IDS = new Set([
+      'jaegeondungi','gyeongturi','youthrent','tohu','maehanjang',
+      'napolgil','golf','note','toolbox','health'
+    ]);
+    const COMPAT_LABEL = {
+      direct: { text: '🟢 피클·뮤즈 즉시', cls: 'badge-direct' },
+      lite:   { text: '🟡 라이트 가능',    cls: 'badge-lite' },
+      pc:     { text: '🔵 PC·풀스택',      cls: 'badge-pc' },
+    };
+
+    let categories = [];
+    let baseApps = [];
+    let customMap = {}; // id -> app override or new app
+    let registeredSet = new Set();
+    let state = { search: '', cat: 'all', compat: 'all' };
+
+    function loadLocal() {
+      try { customMap = JSON.parse(localStorage.getItem(LS_CUSTOM) || '{}'); } catch { customMap = {}; }
+      try { registeredSet = new Set(JSON.parse(localStorage.getItem(LS_REG) || '[]')); } catch { registeredSet = new Set(); }
+    }
+    function saveLocal() {
+      localStorage.setItem(LS_CUSTOM, JSON.stringify(customMap));
+      localStorage.setItem(LS_REG, JSON.stringify([...registeredSet]));
+    }
+    function getAllApps() {
+      const merged = baseApps.map(a => customMap[a.id] ? { ...a, ...customMap[a.id] } : a);
+      const baseIds = new Set(baseApps.map(a => a.id));
+      Object.values(customMap).forEach(a => { if (!baseIds.has(a.id)) merged.unshift(a); });
+      return merged;
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(t._tm);
+      t._tm = setTimeout(() => t.classList.remove('show'), 2100);
+    }
+
+    async function copyText(text, label = '복사되었습니다!') {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(label);
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast(label);
+      }
+    }
+
+    function esc(s = '') {
+      return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    function renderStats() {
+      const all = getAllApps();
+      const direct = all.filter(a => a.compat === 'direct').length;
+      const lite = all.filter(a => a.compat === 'lite').length;
+      const pc = all.filter(a => a.compat === 'pc').length;
+      const reg = all.filter(a => registeredSet.has(a.id)).length;
+      document.getElementById('statsBar').innerHTML = `
+        <div class="stat"><div class="k">전체 등록 앱</div><div class="v">${all.length}개</div><div class="s">6개 카테고리 통합</div></div>
+        <div class="stat"><div class="k">🟢 피클·뮤즈 즉시</div><div class="v">${direct}개</div><div class="s">복붙 1분 완성</div></div>
+        <div class="stat"><div class="k">🟡 라이트 버전 가능</div><div class="v">${lite}개</div><div class="s">피클 + 풀스택 병행</div></div>
+        <div class="stat"><div class="k">🔵 PC·풀스택 전용</div><div class="v">${pc}개</div><div class="s">피클 보조앱 포함</div></div>
+        <div class="stat"><div class="k">🏪 스토어 등록 완료</div><div class="v">${reg} / ${all.length}</div><div class="s">체크 시 자동 저장</div></div>
+      `;
+    }
+
+    function renderCatPills() {
+      const all = getAllApps();
+      const wrap = document.getElementById('catPills');
+      const items = [{ id: 'all', name: '전체', icon: '🗂️', count: all.length }].concat(
+        categories.map(c => ({ ...c, count: all.filter(a => a.category === c.id).length }))
+      );
+      wrap.innerHTML = items.map(c => `
+        <button class="pill ${state.cat === c.id ? 'active' : ''}" data-cat="${c.id}">
+          ${c.icon} ${c.name} (${c.count})
+        </button>
+      `).join('');
+      wrap.querySelectorAll('button').forEach(btn => {
+        btn.onclick = () => { state.cat = btn.dataset.cat; renderCatPills(); renderGrid(); };
+      });
+    }
+
+    function getFilteredApps() {
+      const q = state.search.trim().toLowerCase();
+      return getAllApps().filter(a => {
+        if (state.cat !== 'all' && a.category !== state.cat) return false;
+        if (state.compat === 'top10' && !TOP10_IDS.has(a.id)) return false;
+        else if (state.compat === 'registered' && !registeredSet.has(a.id)) return false;
+        else if (['direct','lite','pc'].includes(state.compat) && a.compat !== state.compat) return false;
+        if (q) {
+          const hay = [a.name, a.tagline, a.summary, a.stack, ...(a.tags || []), ...(a.features || [])].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderGrid() {
+      const list = getFilteredApps();
+      const grid = document.getElementById('appGrid');
+      document.getElementById('resultCount').textContent = `표시 중: ${list.length}개 앱`;
+      if (!list.length) {
+        grid.innerHTML = `<div class="empty" style="grid-column:1/-1"><h3>조건에 맞는 앱이 없습니다</h3><p>검색어나 필터를 초기화해보세요.</p></div>`;
+        return;
+      }
+      grid.innerHTML = list.map(a => {
+        const cat = categories.find(c => c.id === a.category) || { name: '기타', icon: '📦' };
+        const cb = COMPAT_LABEL[a.compat] || COMPAT_LABEL.direct;
+        const isReg = registeredSet.has(a.id);
+        return `
+          <article class="card">
+            <div class="thumb" data-open="${esc(a.id)}">
+              ${a.screenshot
+                ? `<img src="./${esc(a.screenshot)}" alt="${esc(a.name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" /><div class="thumb-fallback" style="display:none">${cat.icon}</div>`
+                : `<div class="thumb-fallback">${cat.icon}</div>`}
+              <div class="badges-top">
+                <span class="badge ${cb.cls}">${cb.text}</span>
+                ${isReg ? `<span class="badge badge-reg">✅ 등록완료</span>` : `<span class="badge badge-cat">${cat.icon} ${cat.name}</span>`}
+              </div>
+            </div>
+            <div class="card-body">
+              <h3 class="card-title">${esc(a.name)}</h3>
+              <p class="card-sub">${esc(a.tagline)}</p>
+              <div class="tags">${(a.tags || []).slice(0,4).map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</div>
+              <div class="card-actions">
+                <button class="btn btn-brand" data-copy-pickle="${esc(a.id)}">🥒 피클 복사</button>
+                <button class="btn btn-outline" data-open="${esc(a.id)}">상세 · 등록</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-open]').forEach(el => {
+        el.onclick = () => openDetail(el.dataset.open);
+      });
+      grid.querySelectorAll('[data-copy-pickle]').forEach(el => {
+        el.onclick = (e) => {
+          e.stopPropagation();
+          const app = getAllApps().find(x => x.id === el.dataset.copyPickle);
+          if (app) copyText(app.picklePrompt, `🥒 '${app.name}' 피클·뮤즈 프롬프트 복사 완료!`);
+        };
+      });
+    }
+
+    function openDetail(id, activeTab = 'pickle') {
+      const app = getAllApps().find(x => x.id === id);
+      if (!app) return;
+      const cat = categories.find(c => c.id === app.category) || { name: '기타', icon: '📦' };
+      const cb = COMPAT_LABEL[app.compat] || COMPAT_LABEL.direct;
+      const isReg = registeredSet.has(app.id);
+
+      document.getElementById('mTitle').textContent = `${cat.icon} ${app.name}`;
+      document.getElementById('mSub').textContent = `${app.tagline} · ${cb.text}`;
+
+      const body = document.getElementById('detailBody');
+      const storeBundle = [
+        `[앱 이름] ${app.storeMeta.storeTitle}`,
+        `[카테고리] ${app.storeMeta.category}`,
+        `[한 줄 소개] ${app.storeMeta.oneLiner}`,
+        `[태그] ${(app.storeMeta.tags || []).map(t => '#' + t).join(' ')}`,
+        `\n[상세 설명]\n${app.storeMeta.description}`
+      ].join('\n');
+
+      body.innerHTML = `
+        ${app.screenshot ? `<img class="preview-shot" src="./${esc(app.screenshot)}" alt="${esc(app.name)}" onerror="this.style.display='none'" />` : ''}
+        <div class="row-between">
+          <div class="tabs" style="margin:0;border:none;padding:0">
+            <button class="tab-btn ${activeTab==='pickle'?'active':''}" data-tab="pickle">🥒 피클·뮤즈 프롬프트</button>
+            <button class="tab-btn ${activeTab==='fullstack'?'active':''}" data-tab="fullstack">🛠️ 풀스택 재현 프롬프트</button>
+            <button class="tab-btn ${activeTab==='store'?'active':''}" data-tab="store">🏪 어플리케이션 등록 패키지</button>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn ${isReg?'btn-brand':'btn-outline'}" id="btnToggleReg">${isReg ? '✅ 스토어 등록 완료' : '☐ 등록 완료 표시'}</button>
+            <button class="btn btn-outline" id="btnEditApp">✏️ 수정</button>
+          </div>
+        </div>
+        <div id="tabContent" style="margin-top:14px;"></div>
+      `;
+
+      const tc = document.getElementById('tabContent');
+      if (activeTab === 'pickle') {
+        tc.innerHTML = `
+          <div class="row-between">
+            <span style="font-size:13px;color:var(--muted)">피클(Pickle) 또는 메타 뮤즈(Meta Muse) 채팅창에 그대로 붙여넣으세요.</span>
+            <button class="btn btn-primary" id="copyP">📋 피클·뮤즈 프롬프트 복사</button>
+          </div>
+          <div class="prompt-box">${esc(app.picklePrompt)}</div>
+          <div class="info-box">
+            <h4>💡 피클·뮤즈 2단계 완성 팁</h4>
+            <ul>
+              <li>1차 생성 후 마음에 안 드는 부분만 <em>"결과 요약을 맨 위에 큰 카드로 올려줘"</em>처럼 1~2번 추가 지시하세요.</li>
+              <li>자주 쓰는 앱은 미니앱 상단 <strong>⋯ → [탭에 추가]</strong>로 고정해두면 1초 만에 실행할 수 있습니다.</li>
+            </ul>
+          </div>
+        `;
+        document.getElementById('copyP').onclick = () => copyText(app.picklePrompt, '🥒 피클·뮤즈 프롬프트가 복사되었습니다!');
+      } else if (activeTab === 'fullstack') {
+        tc.innerHTML = `
+          <div class="row-between">
+            <span style="font-size:13px;color:var(--muted)">Claude · Codex · Antigravity · Cursor에 넣으면 원본 구조 그대로 재현합니다.</span>
+            <button class="btn btn-brand" id="copyF">📋 풀스택 마스터 프롬프트 복사</button>
+          </div>
+          <div class="prompt-box">${esc(app.fullstackPrompt)}</div>
+          <div class="info-box">
+            <h4>🧩 원본 구조 정보</h4>
+            <ul>
+              <li><strong>권장 스택</strong>: ${esc(app.stack || '웹 앱')}</li>
+              <li><strong>로컬 원본 경로</strong>: <code>${esc(app.localPath || '웹/배포본')}</code></li>
+              <li><strong>핵심 기능</strong>: ${(app.features || []).map(f => esc(f)).join(' / ')}</li>
+            </ul>
+          </div>
+        `;
+        document.getElementById('copyF').onclick = () => copyText(app.fullstackPrompt, '🛠️ 풀스택 재현 프롬프트가 복사되었습니다!');
+      } else {
+        tc.innerHTML = `
+          <div class="row-between">
+            <span style="font-size:13px;color:var(--muted)">피클 미니앱 스토어(마켓플레이스) 제출 시 그대로 복사해서 사용하세요.</span>
+            <button class="btn btn-primary" id="copyStoreAll">📋 등록 패키지 전체 복사</button>
+          </div>
+          <div class="meta-grid">
+            <div class="meta-item">
+              <div class="lbl"><span>등록 적합도</span></div>
+              <div class="val"><strong>${esc(app.storeMeta.readiness)}</strong></div>
+            </div>
+            <div class="meta-item">
+              <div class="lbl"><span>앱 등록명</span><button class="btn btn-outline" style="padding:3px 8px;font-size:11px" data-cp="title">복사</button></div>
+              <div class="val">${esc(app.storeMeta.storeTitle)}</div>
+            </div>
+            <div class="meta-item">
+              <div class="lbl"><span>한 줄 소개</span><button class="btn btn-outline" style="padding:3px 8px;font-size:11px" data-cp="one">복사</button></div>
+              <div class="val">${esc(app.storeMeta.oneLiner)}</div>
+            </div>
+            <div class="meta-item">
+              <div class="lbl"><span>상세 설명 (심사 통과용)</span><button class="btn btn-outline" style="padding:3px 8px;font-size:11px" data-cp="desc">복사</button></div>
+              <div class="val">${esc(app.storeMeta.description)}</div>
+            </div>
+            <div class="meta-item">
+              <div class="lbl"><span>추천 태그</span><button class="btn btn-outline" style="padding:3px 8px;font-size:11px" data-cp="tags">복사</button></div>
+              <div class="val">${(app.storeMeta.tags || []).map(t => '#' + esc(t)).join(' ')}</div>
+            </div>
+            <div class="meta-item" style="background:#fffbeb;border-color:#fde68a">
+              <div class="lbl" style="color:#92400e"><span>⚠️ 개인정보 &amp; 심사 주의사항</span></div>
+              <div class="val">${esc(app.storeMeta.privacyNote)}</div>
+            </div>
+          </div>
+        `;
+        document.getElementById('copyStoreAll').onclick = () => copyText(storeBundle, '🏪 스토어 등록 패키지 전체 복사 완료!');
+        tc.querySelector('[data-cp="title"]').onclick = () => copyText(app.storeMeta.storeTitle, '앱 등록명 복사 완료!');
+        tc.querySelector('[data-cp="one"]').onclick = () => copyText(app.storeMeta.oneLiner, '한 줄 소개 복사 완료!');
+        tc.querySelector('[data-cp="desc"]').onclick = () => copyText(app.storeMeta.description, '상세 설명 복사 완료!');
+        tc.querySelector('[data-cp="tags"]').onclick = () => copyText((app.storeMeta.tags || []).map(t=>'#'+t).join(' '), '태그 복사 완료!');
+      }
+
+      body.querySelectorAll('[data-tab]').forEach(b => {
+        b.onclick = () => openDetail(id, b.dataset.tab);
+      });
+      document.getElementById('btnToggleReg').onclick = () => {
+        if (registeredSet.has(id)) registeredSet.delete(id); else registeredSet.add(id);
+        saveLocal(); renderStats(); renderGrid(); openDetail(id, activeTab);
+        showToast(registeredSet.has(id) ? '✅ 스토어 등록 완료로 표시했습니다!' : '등록 표시를 해제했습니다.');
+      };
+      document.getElementById('btnEditApp').onclick = () => {
+        document.getElementById('detailOverlay').classList.remove('open');
+        openEditModal(app);
+      };
+      document.getElementById('detailOverlay').classList.add('open');
+    }
+
+    function openEditModal(app = null) {
+      document.getElementById('editModalTitle').textContent = app ? `✏️ '${app.name}' 수정` : '＋ 새 앱 프롬프트 등록';
+      document.getElementById('fId').value = app ? app.id : '';
+      document.getElementById('fName').value = app ? app.name : '';
+      document.getElementById('fCategory').value = app ? app.category : (categories[0]?.id || 'invest');
+      document.getElementById('fTagline').value = app ? app.tagline : '';
+      document.getElementById('fCompat').value = app ? app.compat : 'direct';
+      document.getElementById('fSummary').value = app ? app.summary : '';
+      document.getElementById('fFeatures').value = app ? (app.features || []).join('\n') : '';
+      document.getElementById('fStack').value = app ? (app.stack || '') : '';
+      document.getElementById('fTags').value = app ? (app.tags || []).join(', ') : '';
+      document.getElementById('fLocalPath').value = app ? (app.localPath || '') : '';
+      document.getElementById('fPicklePrompt').value = app ? (app.picklePrompt || '') : '';
+      document.getElementById('fFullstackPrompt').value = app ? (app.fullstackPrompt || '') : '';
+      document.getElementById('editOverlay').classList.add('open');
+    }
+
+    function autoPicklePrompt(name, catName, summary, features) {
+      const fStr = features.map((f, i) => `  ${i+1}. ${f}`).join('\n') || '  1. 핵심 입력 및 실시간 결과 출력';
+      return `너는 실무에 바로 쓰는 모바일 우선 미니앱을 만드는 전문 프론트엔드 개발 에이전트야.\n[${catName}] 분야의 '${name}' 미니앱을 만들어줘.\n\n[앱 한 줄 목표]\n${summary}\n\n[핵심 기능 요구사항]\n${fStr}\n\n[데이터 및 동작 규칙]\n- 서버 없이 브라우저(localStorage)에 자동 저장되게 하고, 바로 테스트할 수 있는 한국어 예시 데이터 3~5건을 기본 포함해줘.\n- 카톡/문자로 바로 공유할 수 있는 '요약 복사' 버튼과 JSON 백업 기능을 넣어줘.\n\n[UI/UX]\n- 스마트폰(390px) 한 손 조작 최적화, 핵심 결과가 상단에 한눈에 보이게 구성해줘.`;
+    }
+
+    function autoFullstackPrompt(name, catName, tagline, summary, stack, features, localPath) {
+      const fStr = features.map(f => `- ${f}`).join('\n') || '- 핵심 기능 구현';
+      return `다음 명세에 따라 '${name}'(${catName}) 애플리케이션을 처음부터 끝까지 동일하게 구현해줘.\n\n1. 개요\n- 앱 이름: ${name}\n- 한 줄 요약: ${tagline}\n- 상세 설명: ${summary}\n- 권장 기술 스택: ${stack || '단일 HTML PWA 또는 Next.js'}${localPath ? `\n- 참고 경로: ${localPath}` : ''}\n\n2. 필수 기능\n${fStr}\n\n3. 저장·배포\n- 영속성 저장 및 JSON 백업/복원, 한국어 현실 샘플 데이터, PWA 설치 지원 및 README.md 실행 가이드를 포함해줘.`;
+    }
+
+    function initEvents() {
+      document.getElementById('searchInput').oninput = (e) => { state.search = e.target.value; renderGrid(); };
+      document.querySelectorAll('#compatPills button').forEach(btn => {
+        btn.onclick = () => {
+          document.querySelectorAll('#compatPills button').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.compat = btn.dataset.compat;
+          renderGrid();
+        };
+      });
+      document.getElementById('closeDetail').onclick = () => document.getElementById('detailOverlay').classList.remove('open');
+      document.getElementById('detailOverlay').onclick = (e) => { if (e.target.id === 'detailOverlay') e.target.classList.remove('open'); };
+      document.getElementById('btnAddApp').onclick = () => openEditModal(null);
+      document.getElementById('closeEdit').onclick = () => document.getElementById('editOverlay').classList.remove('open');
+      document.getElementById('cancelEdit').onclick = () => document.getElementById('editOverlay').classList.remove('open');
+      document.getElementById('btnGuide').onclick = () => document.getElementById('guideOverlay').classList.add('open');
+      document.getElementById('closeGuide').onclick = () => document.getElementById('guideOverlay').classList.remove('open');
+      document.getElementById('guideOverlay').onclick = (e) => { if (e.target.id === 'guideOverlay') e.target.classList.remove('open'); };
+
+      document.getElementById('appForm').onsubmit = (e) => {
+        e.preventDefault();
+        const existingId = document.getElementById('fId').value;
+        const id = existingId || ('custom_' + Date.now());
+        const name = document.getElementById('fName').value.trim();
+        const category = document.getElementById('fCategory').value;
+        const catName = (categories.find(c => c.id === category) || {}).name || '기타';
+        const tagline = document.getElementById('fTagline').value.trim();
+        const compat = document.getElementById('fCompat').value;
+        const summary = document.getElementById('fSummary').value.trim();
+        const features = document.getElementById('fFeatures').value.split('\n').map(s => s.trim()).filter(Boolean);
+        const stack = document.getElementById('fStack').value.trim();
+        const tags = document.getElementById('fTags').value.split(',').map(s => s.trim()).filter(Boolean);
+        const localPath = document.getElementById('fLocalPath').value.trim();
+        const prev = getAllApps().find(a => a.id === id) || {};
+
+        const picklePrompt = document.getElementById('fPicklePrompt').value.trim() || autoPicklePrompt(name, catName, summary, features);
+        const fullstackPrompt = document.getElementById('fFullstackPrompt').value.trim() || autoFullstackPrompt(name, catName, tagline, summary, stack, features, localPath);
+
+        customMap[id] = {
+          ...prev,
+          id, name, category, tagline, compat, summary, features, stack, tags, localPath,
+          screenshot: prev.screenshot || '',
+          picklePrompt, fullstackPrompt,
+          storeMeta: {
+            storeTitle: name,
+            category: catName,
+            oneLiner: tagline,
+            description: `${summary}\n\n주요 기능:\n` + features.map(f => `• ${f}`).join('\n'),
+            tags,
+            readiness: compat === 'direct' ? '피클·뮤즈 즉시 구현 및 스토어 등록 추천' : (compat === 'lite' ? '피클·뮤즈 라이트 버전 가능' : 'PC 풀스택 전용'),
+            privacyNote: prev.storeMeta?.privacyNote || '개인정보 없이 예시 데이터로 공개 등록 권장.'
+          }
+        };
+        saveLocal();
+        document.getElementById('editOverlay').classList.remove('open');
+        renderStats(); renderCatPills(); renderGrid();
+        showToast(`💾 '${name}' 저장 완료!`);
+      };
+
+      document.getElementById('btnExportJson').onclick = () => {
+        const blob = new Blob([JSON.stringify({ customMap, registered: [...registeredSet], allApps: getAllApps() }, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `app-blueprint-backup-${new Date().toISOString().slice(0,10)}.json`;
+        a.click();
+        showToast('💾 JSON 백업 파일을 다운로드했습니다!');
+      };
+
+      document.getElementById('btnImportJson').onclick = () => document.getElementById('importFile').click();
+      document.getElementById('importFile').onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const d = JSON.parse(reader.result);
+            if (d.customMap) customMap = d.customMap;
+            if (Array.isArray(d.registered)) registeredSet = new Set(d.registered);
+            saveLocal(); renderStats(); renderCatPills(); renderGrid();
+            showToast('📂 백업 데이터를 복원했습니다!');
+          } catch { showToast('❌ 올바른 JSON 파일이 아닙니다.'); }
+        };
+        reader.readAsText(file);
+      };
+
+      document.getElementById('btnExportMd').onclick = () => {
+        const all = getAllApps();
+        const lines = ['# 내 앱 전체 프롬프트 마스터북\n'];
+        all.forEach(a => {
+          lines.push(`## ${a.name} (${a.tagline})\n`);
+          lines.push('### 피클·뮤즈 프롬프트\n```text\n' + a.picklePrompt + '\n```\n');
+          lines.push('### 풀스택 재현 프롬프트\n```text\n' + a.fullstackPrompt + '\n```\n---\n');
+        });
+        const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `내앱_프롬프트_마스터북_${new Date().toISOString().slice(0,10)}.md`;
+        a.click();
+        showToast('📄 전체 마크다운 파일을 내보냈습니다!');
+      };
+    }
+
+    async function boot() {
+      loadLocal();
+      let data = window.APP_BLUEPRINT_CATALOG;
+      if (!data) {
+        const res = await fetch('./data/apps.json');
+        data = await res.json();
+      }
+      categories = data.categories || [];
+      baseApps = data.apps || [];
+      document.getElementById('fCategory').innerHTML = categories.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('');
+      initEvents();
+      renderStats();
+      renderCatPills();
+      renderGrid();
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    }
+    boot();
+  </script>
+</body>
+</html>
