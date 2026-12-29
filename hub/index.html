@@ -166,7 +166,22 @@
     .badge-cat    { background: rgba(15,23,42,0.72); color: #fff; }
 
     .card-body { padding: 14px 16px 16px; display: flex; flex-direction: column; flex: 1; }
-    .card-title { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
+    .card-head-row { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+    .app-icon-sm {
+      width: 42px; height: 42px; border-radius: 10px; flex-shrink: 0;
+      box-shadow: 0 3px 10px rgba(15,23,42,0.14); object-fit: cover;
+    }
+    .icon-dl-box {
+      display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+      background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+      border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; margin-bottom: 14px;
+    }
+    .icon-dl-box img {
+      width: 84px; height: 84px; border-radius: 20px;
+      box-shadow: 0 8px 20px rgba(15,23,42,0.16);
+    }
+    .icon-dl-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .card-title { margin: 0; font-size: 16.5px; font-weight: 800; letter-spacing: -0.02em; }
     .card-sub { margin: 4px 0 10px; font-size: 13px; color: var(--muted); flex: 1; }
     .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
     .tag {
@@ -269,6 +284,7 @@
         </div>
         <div class="hero-actions">
           <button class="btn btn-primary" id="btnAddApp">＋ 새 앱 등록</button>
+          <a class="btn btn-primary" style="background:#34d399;color:#052e16;text-decoration:none" href="./assets/all-app-icons.zip" download="all-70-app-icons.zip">🎨 전체 아이콘 ZIP</a>
           <button class="btn btn-ghost" id="btnGuide">📚 피클·뮤즈 &amp; 스토어 가이드</button>
           <button class="btn btn-ghost" id="btnExportJson">💾 JSON 백업</button>
           <button class="btn btn-ghost" id="btnImportJson">📂 JSON 복원</button>
@@ -547,12 +563,16 @@
               </div>
             </div>
             <div class="card-body">
-              <h3 class="card-title">${esc(a.name)}</h3>
+              <div class="card-head-row">
+                ${a.iconPng ? `<img class="app-icon-sm" src="./${esc(a.iconPng)}" alt="${esc(a.name)} 아이콘" loading="lazy" />` : ''}
+                <h3 class="card-title">${esc(a.name)}</h3>
+              </div>
               <p class="card-sub">${esc(a.tagline)}</p>
               <div class="tags">${(a.tags || []).slice(0,4).map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</div>
               <div class="card-actions">
                 <button class="btn btn-brand" data-copy-pickle="${esc(a.id)}">🥒 피클 복사</button>
-                <button class="btn btn-outline" data-open="${esc(a.id)}">상세 · 등록</button>
+                <button class="btn btn-outline" data-dl-icon="${esc(a.id)}" title="512x512 앱 아이콘 PNG 다운로드">⬇️ 아이콘</button>
+                <button class="btn btn-outline" data-open="${esc(a.id)}">상세</button>
               </div>
             </div>
           </article>
@@ -569,6 +589,56 @@
           if (app) copyText(app.picklePrompt, `🥒 '${app.name}' 피클·뮤즈 프롬프트 복사 완료!`);
         };
       });
+      grid.querySelectorAll('[data-dl-icon]').forEach(el => {
+        el.onclick = (e) => {
+          e.stopPropagation();
+          const app = getAllApps().find(x => x.id === el.dataset.dlIcon);
+          if (app) downloadAppAsset(app, 'png');
+        };
+      });
+    }
+
+    function downloadAppAsset(app, type) {
+      const safe = (app.name || app.id).replace(/[\\/:*?"<>|\s]+/g, '_');
+      if (type === 'png' && app.iconPng) {
+        triggerDownload('./' + app.iconPng, `${safe}_icon_512.png`);
+        showToast(`⬇️ '${app.name}' 아이콘(PNG 512×512) 다운로드!`);
+        return;
+      }
+      if (type === 'svg' && app.iconSvg) {
+        triggerDownload('./' + app.iconSvg, `${safe}_logo.svg`);
+        showToast(`⬇️ '${app.name}' 벡터 로고(SVG) 다운로드!`);
+        return;
+      }
+      if (type === 'shot' && app.screenshot) {
+        const ext = app.screenshot.split('.').pop() || 'png';
+        triggerDownload('./' + app.screenshot, `${safe}_screenshot.${ext}`);
+        showToast(`🖼️ '${app.name}' 화면 캡처 다운로드!`);
+        return;
+      }
+      // Fallback: generate 512x512 PNG on the fly for custom user-added apps
+      const cv = document.createElement('canvas');
+      cv.width = 512; cv.height = 512;
+      const ctx = cv.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 512, 512);
+      g.addColorStop(0, '#12382d'); g.addColorStop(1, '#0f766e');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.roundRect(0, 0, 512, 512, 112); ctx.fill();
+      ctx.fillStyle = 'rgba(15,23,42,0.38)';
+      ctx.beginPath(); ctx.roundRect(46, 260, 420, 180, 26); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.font = '800 56px sans-serif';
+      ctx.fillText((app.name || 'APP').slice(0, 6), 256, 368);
+      triggerDownload(cv.toDataURL('image/png'), `${safe}_icon_512.png`);
+      showToast(`⬇️ '${app.name}' 커스텀 아이콘 생성 및 다운로드!`);
+    }
+
+    function triggerDownload(url, filename) {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
     }
 
     function openDetail(id, activeTab = 'pickle') {
@@ -642,6 +712,18 @@
         document.getElementById('copyF').onclick = () => copyText(app.fullstackPrompt, '🛠️ 풀스택 재현 프롬프트가 복사되었습니다!');
       } else {
         tc.innerHTML = `
+          <div class="icon-dl-box">
+            ${app.iconPng ? `<img src="./${esc(app.iconPng)}" alt="${esc(app.name)} 아이콘" />` : ''}
+            <div style="flex:1;min-width:220px;">
+              <div style="font-weight:800;font-size:15px;">🎨 앱 로고 &amp; 스토어 아이콘 다운로드</div>
+              <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">피클 미니앱 스토어·PWA 홈화면·소개 자료에 바로 쓸 수 있는 512×512 PNG 및 벡터 SVG입니다.</div>
+              <div class="icon-dl-actions">
+                <button class="btn btn-brand" id="dlPng">⬇️ 아이콘 PNG (512×512)</button>
+                <button class="btn btn-outline" id="dlSvg">⬇️ 벡터 로고 SVG</button>
+                ${app.screenshot ? `<button class="btn btn-outline" id="dlShot">🖼️ 화면 캡처 다운로드</button>` : ''}
+              </div>
+            </div>
+          </div>
           <div class="row-between">
             <span style="font-size:13px;color:var(--muted)">피클 미니앱 스토어(마켓플레이스) 제출 시 그대로 복사해서 사용하세요.</span>
             <button class="btn btn-primary" id="copyStoreAll">📋 등록 패키지 전체 복사</button>
@@ -673,6 +755,10 @@
             </div>
           </div>
         `;
+        document.getElementById('dlPng').onclick = () => downloadAppAsset(app, 'png');
+        document.getElementById('dlSvg').onclick = () => downloadAppAsset(app, 'svg');
+        const dlShot = document.getElementById('dlShot');
+        if (dlShot) dlShot.onclick = () => downloadAppAsset(app, 'shot');
         document.getElementById('copyStoreAll').onclick = () => copyText(storeBundle, '🏪 스토어 등록 패키지 전체 복사 완료!');
         tc.querySelector('[data-cp="title"]').onclick = () => copyText(app.storeMeta.storeTitle, '앱 등록명 복사 완료!');
         tc.querySelector('[data-cp="one"]').onclick = () => copyText(app.storeMeta.oneLiner, '한 줄 소개 복사 완료!');
