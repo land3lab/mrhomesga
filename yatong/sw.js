@@ -1,6 +1,6 @@
-const CACHE = "yatong-v3";
+const CACHE = "yatong-v4";
 const SHARE_CACHE = "yatong-share";
-const APP_SHELL = ["./", "./index.html", "./logic.js", "./products.json", "./manifest.webmanifest"];
+const APP_SHELL = ["./", "./index.html", "./logic.js?v=4", "./products.json", "./manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(APP_SHELL)));

@@ -93,6 +93,8 @@ button { font-family: inherit; }
 .day-head { font-size: 13.5px; font-weight: 700; color: var(--muted); margin: 16px 2px 6px; }
 .order { position: relative; }
 .order.st-new { border-color: var(--warn); }
+.order.just-saved { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+#sum-card > summary { font-size: 15px; font-weight: 700; padding: 0; }
 .order.st-done, .order.st-cancel { opacity: .72; }
 .order .top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .order .who { font-size: 16.5px; font-weight: 700; }
@@ -202,21 +204,21 @@ ol.guide li { margin: 4px 0; }
 
 <!-- ══════════ 주문 목록 ══════════ -->
 <section id="view-list" role="tabpanel" aria-labelledby="tab-list">
-  <div class="card">
-    <h2>📦 배송일별 준비물</h2>
-    <div class="sum-head">
+  <details class="card" id="sum-card">
+    <summary id="sum-title">📦 배송일별 준비물</summary>
+    <div class="sum-head" style="margin-top:10px">
       <input type="date" id="sum-date" aria-label="배송일">
       <button class="btn small" id="sum-today" type="button">오늘</button>
       <button class="btn small" id="sum-tomorrow" type="button">내일</button>
     </div>
     <div id="sum-body"></div>
-  </div>
+  </details>
 
   <div class="chips" id="filters" role="group" aria-label="주문 상태 필터">
-    <button class="chip on" data-f="active" type="button">진행 중</button>
+    <button class="chip on" data-f="all" type="button">전체</button>
+    <button class="chip" data-f="active" type="button">진행 중</button>
     <button class="chip" data-f="new" type="button">확인 필요</button>
     <button class="chip" data-f="done" type="button">배송완료</button>
-    <button class="chip" data-f="all" type="button">전체</button>
   </div>
   <input type="search" id="q" placeholder="이름·연락처·주소·제품 검색" aria-label="주문 검색">
   <div id="list"></div>
@@ -364,7 +366,7 @@ ol.guide li { margin: 4px 0; }
   <div class="in">
     <div class="tot" id="bar-total">0원</div>
     <button class="btn danger hidden" id="btn-delete" type="button">삭제</button>
-    <button class="btn primary" id="btn-save" type="button">💾 저장</button>
+    <button class="btn primary" id="btn-save" type="button">💾 저장하고 목록으로</button>
   </div>
 </div>
 
@@ -379,7 +381,7 @@ ol.guide li { margin: 4px 0; }
   </div>
 </div>
 
-<script src="logic.js"></script>
+<script src="logic.js?v=4"></script>
 <script>
 "use strict";
 const el = id => document.getElementById(id);
@@ -495,10 +497,10 @@ function showView(name) {
   });
   el("fixbar").classList.toggle("hidden", name !== "edit");
   el("main").classList.toggle("has-bar", name === "edit");
+  window.scrollTo(0, 0);
   if (name === "list") renderList();
   if (name === "products") renderProducts();
   if (name === "settings") renderSettings();
-  window.scrollTo(0, 0);
 }
 document.querySelectorAll("nav.tabs button").forEach(b => {
   b.onclick = () => {
@@ -508,7 +510,8 @@ document.querySelectorAll("nav.tabs button").forEach(b => {
 });
 
 /* ══════════════ 주문 목록 ══════════════ */
-let filter = "active";
+let filter = "all";
+let highlightId = "";
 let sumDate = today();
 
 function matchesQuery(o, q) {
@@ -520,6 +523,7 @@ function matchesQuery(o, q) {
 function renderSummary() {
   el("sum-date").value = sumDate;
   const s = YT.daySummary(orders, sumDate);
+  el("sum-title").textContent = `📦 배송일별 준비물 — ${YT.dateLabel(sumDate, today())} ${s.count}건` + (s.count ? ` · ${YT.won(s.total)}` : "");
   if (!s.count) {
     el("sum-body").innerHTML = `<p class="muted" style="margin-top:10px">${esc(YT.dateLabel(sumDate, today()))} 배송 주문이 없습니다.</p>`;
     return;
@@ -577,25 +581,34 @@ function renderList() {
     el("list").innerHTML = `<div class="empty">${orders.length ? "조건에 맞는 주문이 없습니다." : "아직 접수된 주문이 없습니다.\n통화 녹음을 공유하거나 [➕ 새 접수]로 시작하세요."}</div>`;
     return;
   }
-  const upcoming = filter === "active" || filter === "new";
-  // 진행 중: 배송일 미정(확인이 먼저 필요) → 가까운 배송일 순. 완료·전체: 최근 순.
-  list.sort((a, b) => upcoming
+  // 확인 필요 → 접수(가까운 배송일 순, 배송일 미정 먼저) → 끝난 주문(최근 순). 전체 목록에서도 할 일이 위에 온다.
+  const rank = o => (o.status === "new" ? 0 : o.status === "ok" ? 1 : 2);
+  list.sort((a, b) => rank(a) - rank(b) || (rank(a) < 2
     ? (a.date || "").localeCompare(b.date || "") || (a.createdAt || 0) - (b.createdAt || 0)
-    : (b.date || "9999").localeCompare(a.date || "9999") || (b.createdAt || 0) - (a.createdAt || 0));
+    : (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0)));
   let html = "", lastDate = null;
   list.forEach(o => {
-    if (o.date !== lastDate) {
-      lastDate = o.date;
-      html += `<div class="day-head">${esc(YT.dateLabel(o.date, today()))}</div>`;
+    const head = (rank(o) === 2 ? "끝난 주문 · " : "") + YT.dateLabel(o.date, today());
+    if (head !== lastDate) {
+      lastDate = head;
+      html += `<div class="day-head">${esc(head)}</div>`;
     }
     html += orderCard(o);
   });
   el("list").innerHTML = html;
+  if (highlightId) {
+    const card = Array.from(document.querySelectorAll("#list .order")).find(c => c.dataset.id === highlightId);
+    highlightId = "";
+    if (card) { card.classList.add("just-saved"); setTimeout(() => card.scrollIntoView({ block: "center" }), 50); setTimeout(() => card.classList.remove("just-saved"), 4000); }
+  }
+}
+function setFilter(f) {
+  filter = f;
+  document.querySelectorAll("#filters .chip").forEach(c => c.classList.toggle("on", c.dataset.f === f));
 }
 el("filters").onclick = e => {
   const b = e.target.closest(".chip"); if (!b) return;
-  filter = b.dataset.f;
-  document.querySelectorAll("#filters .chip").forEach(c => c.classList.toggle("on", c === b));
+  setFilter(b.dataset.f);
   renderList();
 };
 el("q").oninput = renderList;
@@ -860,11 +873,10 @@ el("btn-save").onclick = async () => {
   draft.date = YT.validDate(draft.date);
   const items = cleanItems(draft.items);
   if (!items.length && !draft.name && !draft.phone) { showToast("고객명이나 품목을 먼저 입력해 주세요."); return; }
-  const guessed = draft.items.filter(it => it.guess && (it.name || "").trim());
-  if (guessed.length && !(await askConfirm(`추정한 제품이 ${guessed.length}개 있습니다:\n${guessed.map(it => "· " + it.name).join("\n")}\n\n이대로 맞나요?`, "맞아요, 저장"))) return;
-  const noPrice = items.filter(it => !it.price);
-  if (noPrice.length && !(await askConfirm(`단가가 없는 품목이 ${noPrice.length}개 있습니다 (합계에 0원으로 들어갑니다).\n그대로 저장할까요?`, "그대로 저장"))) return;
-  if (!draft.date && draft.status !== "cancel" && !(await askConfirm("배송일이 비어 있습니다. 그대로 저장할까요?", "그대로 저장"))) return;
+  // 확인 창으로 막지 않는다 — 저장은 항상 되고, 빠진 것은 저장 후 알림으로 알려 준다 (목록에서 다시 고칠 수 있다)
+  const notes = [];
+  if (items.some(it => !it.price)) notes.push(`단가 없는 품목 ${items.filter(it => !it.price).length}개`);
+  if (!draft.date && draft.status !== "cancel") notes.push("배송일 미정");
   const rec = Object.assign({}, draft, { items, updatedAt: Date.now() });
   if (!rec.id) { rec.id = "o" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); rec.createdAt = Date.now(); }
   const ok = mutateOrders(list => {
@@ -874,8 +886,11 @@ el("btn-save").onclick = async () => {
   if (!ok) return;
   if (rec.date) sumDate = rec.date;
   newDraft();
+  el("q").value = "";
+  setFilter("all");
+  highlightId = rec.id;
   showView("list");
-  showToast("💾 저장했습니다");
+  showToast("💾 저장했습니다 — 목록에 추가됨" + (notes.length ? "\n⚠ " + notes.join(", ") : ""), notes.length ? 5000 : 3200);
 };
 el("btn-delete").onclick = async () => {
   if (!draft.id) return;
@@ -1276,7 +1291,7 @@ el("import-file").onchange = async e => {
 /* ══════════════ 새 버전 자동 반영 ══════════════
    안드로이드 백그라운드 서비스의 WebView는 한 번 뜨면 며칠씩 그대로라 배포해도 옛 코드로 돈다.
    그래서 주기적으로 build.json을 확인해 버전이 다르면 한가할 때 스스로 새로 고친다. */
-const BUILD = 3;
+const BUILD = 4;
 async function checkBuild() {
   try {
     const res = await fetch("build.json?t=" + Date.now(), { cache: "no-store" });
@@ -1284,8 +1299,11 @@ async function checkBuild() {
     const b = (await res.json()).build;
     if (!b || b === BUILD) return;
     const busy = aiBusy || mic || el("busy").classList.contains("show") || nativeShare;
-    const editing = currentView === "edit" && (draft.id || draft.items.length || draft.name || el("transcript").value);
-    if (!busy && !editing) location.reload();
+    const editing = pendingAudio || (currentView === "edit" && (draft.id || draft.items.length || draft.name || el("transcript").value));
+    // 같은 버전으로는 한 번만 새로 고친다 (캐시 때문에 옛 화면이 다시 와도 반복하지 않게)
+    if (busy || editing || sessionStorage.getItem("yatong_reloaded_for") === String(b)) return;
+    sessionStorage.setItem("yatong_reloaded_for", String(b));
+    location.reload();
   } catch {}
 }
 setInterval(checkBuild, 15 * 60 * 1000);

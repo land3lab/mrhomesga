@@ -59,7 +59,7 @@ Gemini AI: 받아쓰기 + 주문 추출 (JSON 강제, 제품 목록을 함께 �
 
 ## 업데이트 반영
 
-- 화면(웹): `index.html` 의 `BUILD` 와 `build.json` 숫자를 함께 올려 배포하면, 열려 있는 앱(백그라운드 서비스의
+- 화면(웹): `index.html` 의 `BUILD`·`logic.js?v=` 와 `build.json`, `sw.js` 의 캐시 이름 숫자를 함께 올려 배포하면, 열려 있는 앱(백그라운드 서비스의
   WebView 포함)이 15분 안에 스스로 새로 고친다. 입력 중이거나 AI 정리 중일 때는 끝난 뒤에 한다.
 - 안드로이드 앱 자체: `yatong-android/app/build.gradle.kts` 의 versionCode 와 `app-version.json` 을 함께 올리면
   앱을 열 때 업데이트 안내가 뜬다.
