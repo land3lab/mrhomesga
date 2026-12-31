@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- "말로 입력하기": 매니저가 주문 내용을 직접 말해서 입력 (누르고 있는 동안만 녹음) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- 통화 시작/종료 감지 -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- 방금 통화한 상대방 번호를 주문 카드에 자동 입력 -->

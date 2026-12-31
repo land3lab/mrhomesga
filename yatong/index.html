@@ -136,6 +136,7 @@ button { font-family: inherit; }
 .item .price { width: 92px; padding-left: 6px; padding-right: 8px; text-align: right; background: var(--card); }
 .item .sub { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .item .del { border: none; background: none; color: var(--danger); font-size: 18px; min-width: 40px; min-height: 44px; cursor: pointer; }
+#btn-mic.rec { background: var(--danger); border-color: var(--danger); color: #fff; }
 .item .warn { color: var(--warn); font-size: 13px; margin-top: 6px; }
 .item .alts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .item .alts .chip { text-align: left; color: var(--text); }
@@ -225,6 +226,8 @@ ol.guide li { margin: 4px 0; }
 <section id="view-edit" class="hidden" role="tabpanel" aria-labelledby="tab-edit">
   <div class="card" id="source-card">
     <h2>① 통화 내용 넣기</h2>
+    <button class="btn" id="btn-mic" type="button" style="width:100%">🎙 말로 입력하기</button>
+    <p class="muted" id="mic-hint">버튼을 누르고 주문 내용을 말한 뒤 다시 누르면 바로 정리합니다. 예) “김영희 고객, 내일 오전 윌 두 개 쿠퍼스 하나, 행복아파트 101동 202호”</p>
     <label class="f" for="audio-file">통화 녹음 파일</label>
     <input type="file" id="audio-file" accept="audio/*,video/3gpp,.m4a,.mp3,.amr,.aac,.ogg,.wav,.3gp,.opus">
     <p class="muted" id="audio-name"></p>
@@ -617,7 +620,8 @@ function emptyDraft() {
   return { id: "", status: "ok", name: "", phone: "", address: "", entry: "", date: "", time: "", items: [], pay: "미정", memo: "", summary: "", transcript: "" };
 }
 let draft = emptyDraft();
-let pendingAudio = null;   // 직접 고른 녹음 파일 (AI 정리 전)
+let pendingAudio = null;   // 직접 고른 녹음 파일 또는 말로 입력한 음성 (AI 정리 전)
+let pendingAudioIsMemo = false; // true면 통화 녹음이 아니라 매니저가 직접 불러 준 음성
 let callerInfo = null;     // 안드로이드 앱이 알려준 통화 상대(번호·이름)
 
 el("f-pay").innerHTML = YT.PAY_OPTIONS.map(p => `<option>${esc(p)}</option>`).join("");
@@ -739,7 +743,8 @@ el("btn-add-item").onclick = () => {
 
 function newDraft() {
   draft = emptyDraft();
-  pendingAudio = null;
+  if (mic) { const m = mic; mic = null; clearInterval(m.timer); m.stream.getTracks().forEach(t => t.stop()); try { m.ctx.close(); } catch {} el("btn-mic").classList.remove("rec"); el("btn-mic").textContent = "🎙 말로 입력하기"; }
+  pendingAudio = null; pendingAudioIsMemo = false;
   el("audio-file").value = "";
   el("audio-name").textContent = "";
   el("transcript").value = "";
@@ -758,8 +763,93 @@ el("btn-reset").onclick = async () => {
 };
 el("audio-file").onchange = e => {
   pendingAudio = e.target.files[0] || null;
+  pendingAudioIsMemo = false;
   el("audio-name").textContent = pendingAudio ? `🎙 ${pendingAudio.name} (${(pendingAudio.size / 1048576).toFixed(1)}MB)` : "";
 };
+
+/* ══════════════ 말로 입력 ══════════════
+   브라우저 받아쓰기(Web Speech API)는 안드로이드 앱(WebView)에서 동작하지 않는다.
+   그래서 마이크 소리를 직접 녹음해 WAV로 만든 뒤, 통화 녹음과 똑같이 AI에게 보낸다 — 어디서나 같은 방식. */
+const MIC_MAX_SEC = 180;
+let mic = null;
+function micErrorText(err) {
+  const n = (err && err.name) || "";
+  if (n === "NotAllowedError" || n === "SecurityError")
+    return window.__isNativeApp
+      ? "마이크 권한이 없습니다. 권한 요청이 뜨면 허용해 주세요. 요청이 안 뜨면 앱을 최신 버전으로 업데이트한 뒤, 휴대폰 설정 → 애플리케이션 → 야통이 → 권한에서 마이크를 허용해 주세요."
+      : "마이크 권한이 거부되었습니다. 브라우저 주소창의 자물쇠 → 마이크를 허용해 주세요.";
+  if (n === "NotFoundError") return "마이크를 찾지 못했습니다.";
+  return "마이크를 켤 수 없습니다. (" + (n || String(err)).slice(0, 80) + ")";
+}
+async function startMic() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !(window.AudioContext || window.webkitAudioContext)) {
+    showStatus("ai-status", "err", "이 기기에서는 말로 입력을 쓸 수 없습니다. 통화 내용을 직접 입력해 주세요.");
+    return;
+  }
+  hideStatus("ai-status");
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }); }
+  catch (err) { showStatus("ai-status", "err", micErrorText(err)); return; }
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  try { await ctx.resume(); } catch {}
+  const src = ctx.createMediaStreamSource(stream);
+  const proc = ctx.createScriptProcessor(4096, 1, 1);
+  const chunks = [];
+  proc.onaudioprocess = e => { chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+  src.connect(proc); proc.connect(ctx.destination); // 출력 버퍼는 비워 두므로 소리는 나지 않는다
+  const startedAt = Date.now();
+  mic = { stream, ctx, src, proc, chunks, startedAt,
+    timer: setInterval(() => {
+      const sec = Math.floor((Date.now() - startedAt) / 1000);
+      el("btn-mic").textContent = `⏹ 듣는 중 ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} — 누르면 정리`;
+      if (sec >= MIC_MAX_SEC) stopMic(true);
+    }, 500) };
+  el("btn-mic").classList.add("rec");
+  el("btn-mic").textContent = "⏹ 듣는 중 0:00 — 누르면 정리";
+}
+function encodeWav(chunks, inRate) {
+  const outRate = 16000, ratio = inRate / outRate;
+  let total = 0; chunks.forEach(c => { total += c.length; });
+  const all = new Float32Array(total);
+  let off = 0; chunks.forEach(c => { all.set(c, off); off += c.length; });
+  const n = Math.floor(total / ratio);
+  const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVE"); str(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, outRate, true); v.setUint32(28, outRate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, "data"); v.setUint32(40, n * 2, true);
+  let peak = 0;
+  for (let i = 0; i < n; i++) {
+    // 구간 평균으로 16kHz로 낮춘다 (말소리에는 충분하고 파일이 작아진다)
+    const a = Math.floor(i * ratio), b = Math.min(total, Math.max(a + 1, Math.floor((i + 1) * ratio)));
+    let sum = 0; for (let j = a; j < b; j++) sum += all[j];
+    const x = Math.max(-1, Math.min(1, sum / (b - a)));
+    if (Math.abs(x) > peak) peak = Math.abs(x);
+    v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true);
+  }
+  return { blob: new Blob([buf], { type: "audio/wav" }), seconds: n / outRate, peak };
+}
+function stopMic(auto) {
+  if (!mic) return;
+  const m = mic; mic = null;
+  clearInterval(m.timer);
+  try { m.proc.disconnect(); m.src.disconnect(); } catch {}
+  m.stream.getTracks().forEach(t => t.stop());
+  const rate = m.ctx.sampleRate;
+  try { m.ctx.close(); } catch {}
+  el("btn-mic").classList.remove("rec");
+  el("btn-mic").textContent = "🎙 말로 입력하기";
+  const wav = encodeWav(m.chunks, rate);
+  if (wav.seconds < 1) { showStatus("ai-status", "err", "너무 짧습니다. 버튼을 누르고 말한 뒤 다시 눌러 주세요."); return; }
+  if (wav.peak < 0.01) { showStatus("ai-status", "err", "소리가 들어오지 않았습니다. 마이크가 막혀 있지 않은지 확인하고 다시 말해 주세요."); return; }
+  pendingAudio = new File([wav.blob], "음성입력.wav", { type: "audio/wav" });
+  pendingAudioIsMemo = true;
+  el("audio-file").value = "";
+  el("audio-name").textContent = `🎙 음성 입력 ${Math.round(wav.seconds)}초` + (auto ? ` (최대 ${MIC_MAX_SEC / 60}분에서 멈춤)` : "");
+  el("btn-ai").click();
+}
+el("btn-mic").onclick = () => { if (mic) stopMic(false); else if (!aiBusy) startMic(); };
 
 function cleanItems(items) {
   return (items || []).filter(it => (it.name || "").trim())
@@ -930,12 +1020,13 @@ let aiBusy = false;
 el("btn-ai").onclick = async () => {
   if (aiBusy) return;
   const text = el("transcript").value.trim();
-  if (!pendingAudio && !text) { showStatus("ai-status", "err", "먼저 녹음 파일을 고르거나 통화 내용을 붙여넣어 주세요."); return; }
+  if (!pendingAudio && !text) { showStatus("ai-status", "err", "먼저 말로 입력하거나, 녹음 파일을 고르거나, 통화 내용을 붙여넣어 주세요."); return; }
   if (!catalog.length) { showStatus("ai-status", "err", "제품 목록을 아직 받지 못했습니다. 인터넷 연결 후 앱을 다시 열어 주세요."); return; }
   aiBusy = true; el("btn-ai").disabled = true;
   showStatus("ai-status", "info", pendingAudio ? "⏳ 녹음을 듣고 주문을 정리하는 중… (30초~1분)" : "⏳ 주문을 정리하는 중…");
   try {
-    const n = await analyze({ file: pendingAudio, text, caller: callerInfo });
+    const memoHint = pendingAudio && pendingAudioIsMemo ? "이 녹음은 통화가 아니라 매니저가 주문 내용을 직접 불러 준 음성 메모입니다. 말한 내용을 그대로 주문으로 정리하세요." : "";
+    const n = await analyze({ file: pendingAudio, text: [memoHint, text].filter(Boolean).join("\n"), caller: pendingAudioIsMemo ? null : callerInfo });
     const keepId = draft.id, keepStatus = draft.status;
     draft = Object.assign(emptyDraft(), n, { id: keepId, status: keepStatus });
     delete draft.isOrder;
@@ -1053,7 +1144,7 @@ async function loadShared() {
 
 // 안드로이드 앱(yatong-android)과의 연결 — 매통이와 같은 방식
 let nativeShare = null;
-window.__nativeMonitoring = on => { el("badge").textContent = on ? "자동 감지 켜짐" : "수동 사용"; el("badge").classList.toggle("on", !!on); };
+window.__nativeMonitoring = on => { window.__isNativeApp = true; el("badge").textContent = on ? "자동 감지 켜짐" : "수동 사용"; el("badge").classList.toggle("on", !!on); };
 window.__nativeCallInfo = (phone, callType, contactName) => { callerInfo = { phone: phone || "", callType: callType || "", contactName: contactName || "" }; };
 window.__nativeShareBegin = (name, mime) => { nativeShare = { name, mime, parts: [], caller: callerInfo }; callerInfo = null; };
 window.__nativeShareChunk = b64 => { if (nativeShare) nativeShare.parts.push(b64); };
@@ -1185,14 +1276,14 @@ el("import-file").onchange = async e => {
 /* ══════════════ 새 버전 자동 반영 ══════════════
    안드로이드 백그라운드 서비스의 WebView는 한 번 뜨면 며칠씩 그대로라 배포해도 옛 코드로 돈다.
    그래서 주기적으로 build.json을 확인해 버전이 다르면 한가할 때 스스로 새로 고친다. */
-const BUILD = 2;
+const BUILD = 3;
 async function checkBuild() {
   try {
     const res = await fetch("build.json?t=" + Date.now(), { cache: "no-store" });
     if (!res.ok) return;
     const b = (await res.json()).build;
     if (!b || b === BUILD) return;
-    const busy = aiBusy || el("busy").classList.contains("show") || nativeShare;
+    const busy = aiBusy || mic || el("busy").classList.contains("show") || nativeShare;
     const editing = currentView === "edit" && (draft.id || draft.items.length || draft.name || el("transcript").value);
     if (!busy && !editing) location.reload();
   } catch {}

@@ -1,4 +1,4 @@
-const CACHE = "yatong-v2";
+const CACHE = "yatong-v3";
 const SHARE_CACHE = "yatong-share";
 const APP_SHELL = ["./", "./index.html", "./logic.js", "./products.json", "./manifest.webmanifest"];
 
