@@ -9,6 +9,7 @@ on:
       - "callnote/**"
       - "jaegeon/**"
       - "hub/**"
+      - "yatong/**"
       - ".github/workflows/dongne-pages.yml"
   workflow_run:
     # dongne-auto.yml이 봇 계정으로 auto.json을 커밋·push하면 그 push는
@@ -80,6 +81,9 @@ jobs:
           cp -r jaegeon _site_build/jaegeon
           # 내 앱 프롬프트 보관함 & 레지스트리 (App Blueprint Hub)는 /hub/ 하위 경로로 배포
           cp -r hub _site_build/hub
+          # 야통이(전화 주문 자동정리)는 /yatong/ 하위 경로로 배포 — 수집 스크립트·테스트는 올리지 않는다
+          cp -r yatong _site_build/yatong
+          rm -rf _site_build/yatong/tools _site_build/yatong/*.test.cjs _site_build/yatong/README.md
 
       - uses: actions/upload-pages-artifact@v4
         with:

@@ -1,0 +1,56 @@
+name: 야통이 안드로이드 APK 빌드
+
+on:
+  push:
+    paths:
+      - "yatong-android/**"
+      - ".github/workflows/yatong-android-build.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write   # 릴리스에 APK 업로드
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: APK 빌드 (서명 포함)
+        run: gradle -p yatong-android :app:assembleRelease
+
+      - name: APK 이름 정리
+        run: cp yatong-android/app/build/outputs/apk/release/app-release.apk yatong.apk
+
+      # 모든 브랜치: 빌드 결과를 Actions 아티팩트로 보관 (빌드 검증용)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yatong-apk
+          path: yatong.apk
+
+      # 기본 브랜치에서만: "yatong-android" 릴리스에 최신 APK 게시
+      - name: 릴리스에 APK 게시
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: yatong-android
+          name: 야통이 안드로이드 앱 (최신)
+          body: |
+            폰에서 아래 **yatong.apk**를 다운로드해 설치하세요.
+
+            1. 다운로드 후 파일 열기 → "출처를 알 수 없는 앱" 허용
+            2. 앱 첫 실행 시 전화/통화기록/알림/오디오 권한 **허용**
+            3. ⚙️ 설정 탭에서 Gemini API 키 입력
+            4. 갤럭시 전화 앱에서 "통화 자동 녹음" 켜기
+
+            이후 통화가 끝나면 주문 내용을 자동으로 정리해 "확인 필요" 주문으로 저장합니다.
+          files: yatong.apk

@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f7a55" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16201c" media="(prefers-color-scheme: dark)">
+<title>야통이 — 전화 주문 자동정리</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root {
+  --bg: #f6f9f7; --card: #ffffff; --text: #1b2521; --muted: #63726b; --line: #dbe5e0;
+  --accent: #0f7a55; --accent-soft: #dcf3e9; --on-accent: #ffffff;
+  --danger: #c0392b; --danger-soft: #fbe6e3;
+  --warn: #9a5b00; --warn-soft: #fdf0d8;
+  --blue: #1f5fae; --blue-soft: #e4eefb;
+  --gray-soft: #ebf0ed;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111715; --card: #1b2320; --text: #e6ece9; --muted: #94a39b; --line: #2c3732;
+    --accent: #4fd0a0; --accent-soft: #143528; --on-accent: #06231a;
+    --danger: #ef7466; --danger-soft: #3b1d19;
+    --warn: #f0b860; --warn-soft: #3a2c14;
+    --blue: #7db4f0; --blue-soft: #1b2c40;
+    --gray-soft: #252d2a;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+html { scroll-padding-bottom: 110px; }
+body {
+  background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  font-size: 16px; line-height: 1.55; padding-bottom: env(safe-area-inset-bottom);
+}
+.hidden { display: none !important; }
+header { position: sticky; top: 0; z-index: 10; background: var(--card); border-bottom: 1px solid var(--line); padding: 10px 14px 0; }
+.brand { display: flex; align-items: center; gap: 8px; }
+.brand h1 { font-size: 19px; margin: 0; }
+.brand .sub { color: var(--muted); font-size: 12.5px; }
+#badge { margin-left: auto; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 4px 10px; white-space: nowrap; color: var(--muted); background: var(--gray-soft); }
+#badge.on { color: var(--accent); background: var(--accent-soft); }
+nav.tabs { display: flex; gap: 4px; margin-top: 8px; }
+nav.tabs button {
+  flex: 1; border: none; background: none; color: var(--muted); font: inherit; font-size: 14.5px; font-weight: 600;
+  padding: 11px 4px; min-height: 46px; border-bottom: 2.5px solid transparent; cursor: pointer; white-space: nowrap;
+}
+nav.tabs button.on { color: var(--accent); border-bottom-color: var(--accent); }
+main { max-width: 680px; margin: 0 auto; padding: 14px 14px 70px; }
+main.has-bar { padding-bottom: 110px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+h2 { font-size: 16px; margin: 0 0 10px; }
+h3 { font-size: 14.5px; margin: 16px 0 6px; }
+p { margin: 6px 0; }
+.muted { color: var(--muted); font-size: 13.5px; }
+label.f { display: block; font-size: 14px; color: var(--muted); margin: 10px 0 4px; font-weight: 600; }
+input[type=text], input[type=password], input[type=search], input[type=tel], input[type=date], input[type=number], select, textarea {
+  width: 100%; padding: 11px 12px; font-size: 16px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--bg); color: var(--text); font-family: inherit; min-height: 46px; scroll-margin-bottom: 110px;
+}
+textarea { resize: vertical; min-height: 68px; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+button:focus-visible, a:focus-visible { outline: 2.5px solid var(--blue); outline-offset: 2px; }
+.row { display: flex; gap: 8px; }
+.row > * { flex: 1; min-width: 0; }
+button { font-family: inherit; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line);
+  background: var(--card); color: var(--text); font-size: 14.5px; font-weight: 600; padding: 10px 14px;
+  min-height: 44px; border-radius: 10px; cursor: pointer;
+}
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.danger { color: var(--danger); }
+.btn.small { min-height: 38px; padding: 6px 11px; font-size: 13.5px; }
+.btn:disabled { opacity: .5; cursor: default; }
+.btnbar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.chip {
+  border: 1px solid var(--line); background: var(--card); color: var(--muted); font-size: 13.5px; font-weight: 600;
+  padding: 7px 12px; min-height: 38px; border-radius: 999px; cursor: pointer;
+}
+.chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.status { display: none; margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 14px; white-space: pre-line; }
+.status.show { display: block; }
+.status.ok { background: var(--accent-soft); color: var(--accent); }
+.status.err { background: var(--danger-soft); color: var(--danger); }
+.status.info { background: var(--blue-soft); color: var(--blue); }
+
+/* ── 주문 목록 ── */
+.day-head { font-size: 13.5px; font-weight: 700; color: var(--muted); margin: 16px 2px 6px; }
+.order { position: relative; }
+.order.st-new { border-color: var(--warn); }
+.order.st-done, .order.st-cancel { opacity: .72; }
+.order .top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.order .who { font-size: 16.5px; font-weight: 700; }
+.order a.tel { color: var(--blue); text-decoration: none; font-weight: 600; font-size: 14.5px; }
+.tag { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.tag.new { background: var(--warn-soft); color: var(--warn); }
+.tag.ok { background: var(--blue-soft); color: var(--blue); }
+.tag.done { background: var(--accent-soft); color: var(--accent); }
+.tag.cancel { background: var(--gray-soft); color: var(--muted); }
+.order .meta { font-size: 14px; color: var(--muted); margin-top: 3px; }
+.order .meta b { color: var(--text); font-weight: 600; }
+.order ul { list-style: none; padding: 0; margin: 8px 0 0; border-top: 1px dashed var(--line); }
+.order li { display: flex; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--line); font-size: 14.5px; }
+.order li .nm { flex: 1; min-width: 0; }
+.order li .amt { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.order li.unmatched .nm { color: var(--warn); font-weight: 600; }
+.order .total { display: flex; justify-content: space-between; font-weight: 700; margin-top: 8px; font-size: 16px; }
+.order .total .v { font-variant-numeric: tabular-nums; }
+.empty { text-align: center; color: var(--muted); padding: 28px 10px; font-size: 14.5px; white-space: pre-line; }
+
+/* ── 배송일별 준비물 ── */
+.sum-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.sum-head input[type=date] { flex: 1; min-width: 150px; }
+.sum-total { font-weight: 700; margin: 10px 0 4px; }
+.sum-list { list-style: none; padding: 0; margin: 0; }
+.sum-list li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--line); font-size: 14.5px; }
+.sum-list li b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ── 품목 입력 ── */
+.item { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 8px; background: var(--bg); }
+.item.unmatched { border-color: var(--warn); }
+.item input.it-name { background: var(--card); }
+.item .head { display: flex; align-items: center; gap: 4px; }
+.item .head input { flex: 1; min-width: 0; }
+.item .line { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.item .qty { display: flex; align-items: center; }
+.item .qty button { width: 42px; height: 44px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-size: 20px; font-weight: 700; cursor: pointer; }
+.item .qty button:first-child { border-radius: 10px 0 0 10px; }
+.item .qty button:last-child { border-radius: 0 10px 10px 0; }
+.item .qty input { width: 50px; min-height: 44px; border-radius: 0; border-left: none; border-right: none; text-align: center; padding: 8px 4px; background: var(--card); }
+.item .price { width: 92px; padding-left: 6px; padding-right: 8px; text-align: right; background: var(--card); }
+.item .sub { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.item .del { border: none; background: none; color: var(--danger); font-size: 18px; min-width: 40px; min-height: 44px; cursor: pointer; }
+.item .warn { color: var(--warn); font-size: 13px; margin-top: 6px; }
+.grand { display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; font-weight: 800; padding: 10px 2px 2px; }
+.grand .v { font-variant-numeric: tabular-nums; color: var(--accent); }
+
+/* ── 하단 고정 저장바 ── */
+.fixbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; background: var(--card); border-top: 1px solid var(--line);
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+}
+.fixbar .in { max-width: 680px; margin: 0 auto; display: flex; gap: 8px; align-items: center; }
+.fixbar .tot { flex: 1; font-weight: 800; font-size: 17px; font-variant-numeric: tabular-nums; }
+.fixbar .btn { min-width: 110px; }
+
+/* ── 제품 탭 ── */
+.prod { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.prod .nm { flex: 1; min-width: 0; font-size: 14.5px; }
+.prod .nm small { display: block; color: var(--muted); font-size: 12px; }
+.prod .nm .ed { color: var(--warn); font-weight: 700; }
+.prod input { width: 104px; text-align: right; min-height: 42px; padding: 8px 10px; }
+.prod .x { border: none; background: none; color: var(--danger); font-size: 16px; min-width: 36px; min-height: 42px; cursor: pointer; }
+
+/* ── 진행 배너 / 토스트 / 확인창 ── */
+#busy { display: none; background: var(--blue-soft); color: var(--blue); font-size: 14px; font-weight: 600; padding: 8px 14px; text-align: center; }
+#busy.show { display: block; }
+#toast {
+  position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  background: #1b2521; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 30;
+  max-width: calc(100% - 28px); opacity: 0; pointer-events: none; transition: opacity .2s; white-space: pre-line; text-align: center;
+}
+#toast.show { opacity: .96; }
+.modal { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.modal .box { background: var(--card); border-radius: 16px; padding: 18px; max-width: 420px; width: 100%; }
+.modal .box p { white-space: pre-line; margin: 0 0 14px; }
+.modal .btnbar { justify-content: flex-end; }
+details summary { cursor: pointer; font-weight: 600; font-size: 14.5px; padding: 6px 0; }
+ol.guide { padding-left: 20px; margin: 6px 0; font-size: 14.5px; }
+ol.guide li { margin: 4px 0; }
+.skiplog { list-style: none; padding: 0; margin: 6px 0 0; font-size: 13.5px; }
+.skiplog li { padding: 6px 0; border-bottom: 1px dashed var(--line); }
+@media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>🥛 야통이</h1>
+    <span class="sub">전화 주문 자동정리</span>
+    <span id="badge" title="통화 자동 감지 상태">수동 사용</span>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tab-list" data-view="list" class="on" aria-selected="true">📋 주문</button>
+    <button role="tab" id="tab-edit" data-view="edit" aria-selected="false">➕ 새 접수</button>
+    <button role="tab" id="tab-products" data-view="products" aria-selected="false">🥛 제품</button>
+    <button role="tab" id="tab-settings" data-view="settings" aria-selected="false">⚙️ 설정</button>
+  </nav>
+  <div id="busy" role="status" aria-live="polite"></div>
+</header>
+
+<main id="main">
+
+<!-- ══════════ 주문 목록 ══════════ -->
+<section id="view-list" role="tabpanel" aria-labelledby="tab-list">
+  <div class="card">
+    <h2>📦 배송일별 준비물</h2>
+    <div class="sum-head">
+      <input type="date" id="sum-date" aria-label="배송일">
+      <button class="btn small" id="sum-today" type="button">오늘</button>
+      <button class="btn small" id="sum-tomorrow" type="button">내일</button>
+    </div>
+    <div id="sum-body"></div>
+  </div>
+
+  <div class="chips" id="filters" role="group" aria-label="주문 상태 필터">
+    <button class="chip on" data-f="active" type="button">진행 중</button>
+    <button class="chip" data-f="new" type="button">확인 필요</button>
+    <button class="chip" data-f="done" type="button">배송완료</button>
+    <button class="chip" data-f="all" type="button">전체</button>
+  </div>
+  <input type="search" id="q" placeholder="이름·연락처·주소·제품 검색" aria-label="주문 검색">
+  <div id="list"></div>
+</section>
+
+<!-- ══════════ 새 접수 / 수정 ══════════ -->
+<section id="view-edit" class="hidden" role="tabpanel" aria-labelledby="tab-edit">
+  <div class="card" id="source-card">
+    <h2>① 통화 내용 넣기</h2>
+    <label class="f" for="audio-file">통화 녹음 파일</label>
+    <input type="file" id="audio-file" accept="audio/*,video/3gpp,.m4a,.mp3,.amr,.aac,.ogg,.wav,.3gp,.opus">
+    <p class="muted" id="audio-name"></p>
+    <label class="f" for="transcript">또는 통화 내용 붙여넣기 (받아쓰기 텍스트·메모)</label>
+    <textarea id="transcript" rows="4" placeholder="예) 내일 오전에 윌 두 개랑 쿠퍼스 하나 행복아파트 101동 202호 문 앞에 놔 주세요"></textarea>
+    <div class="btnbar">
+      <button class="btn primary" id="btn-ai" type="button">🤖 AI로 주문 정리</button>
+      <button class="btn" id="btn-reset" type="button">처음부터</button>
+    </div>
+    <div class="status" id="ai-status" role="status" aria-live="polite"></div>
+  </div>
+
+  <div class="card">
+    <h2 id="form-title">② 주문 내용 확인</h2>
+    <div class="row">
+      <div><label class="f" for="f-name">고객명</label><input type="text" id="f-name" autocomplete="off"></div>
+      <div><label class="f" for="f-phone">연락처</label><input type="tel" id="f-phone" autocomplete="off" inputmode="tel"></div>
+    </div>
+    <label class="f" for="f-address">배송지</label>
+    <input type="text" id="f-address" autocomplete="off" placeholder="아파트·동·호수">
+    <label class="f" for="f-entry">전달 방법</label>
+    <input type="text" id="f-entry" autocomplete="off" placeholder="문 앞 · 경비실 · 공동현관 비밀번호 등">
+    <div class="row">
+      <div><label class="f" for="f-date">배송일</label><input type="date" id="f-date"></div>
+      <div><label class="f" for="f-time">배송 시간</label><input type="text" id="f-time" autocomplete="off" placeholder="오전 · 오후 3시쯤"></div>
+    </div>
+
+    <h3>주문 품목</h3>
+    <div id="items"></div>
+    <button class="btn" id="btn-add-item" type="button">＋ 품목 추가</button>
+    <div class="grand"><span>합계</span><span class="v" id="grand">0원</span></div>
+
+    <div class="row">
+      <div><label class="f" for="f-pay">결제</label><select id="f-pay"></select></div>
+      <div><label class="f" for="f-status">상태</label>
+        <select id="f-status">
+          <option value="ok">접수</option>
+          <option value="new">확인 필요</option>
+          <option value="done">배송완료</option>
+          <option value="cancel">취소</option>
+        </select>
+      </div>
+    </div>
+    <label class="f" for="f-memo">메모</label>
+    <textarea id="f-memo" rows="2"></textarea>
+    <details id="tr-details" class="hidden">
+      <summary>통화 받아쓰기 보기</summary>
+      <textarea id="f-transcript" rows="6"></textarea>
+    </details>
+  </div>
+  <datalist id="dl-products"></datalist>
+</section>
+
+<!-- ══════════ 제품·가격 ══════════ -->
+<section id="view-products" class="hidden" role="tabpanel" aria-labelledby="tab-products">
+  <div class="card">
+    <h2>🥛 제품·가격표</h2>
+    <p class="muted" id="cat-info"></p>
+    <input type="search" id="pq" placeholder="제품 검색" aria-label="제품 검색">
+    <p class="muted">가격 칸을 고치면 내 가격으로 저장됩니다. 새 주문부터 적용돼요.</p>
+    <div id="prod-list"></div>
+  </div>
+  <div class="card">
+    <h2>＋ 내 제품 추가</h2>
+    <p class="muted">목록에 없는 제품(사은품·행사 묶음 등)을 직접 넣어 둘 수 있어요.</p>
+    <div class="row">
+      <div style="flex:2"><label class="f" for="np-name">제품명</label><input type="text" id="np-name" autocomplete="off"></div>
+      <div><label class="f" for="np-price">가격(원)</label><input type="number" id="np-price" inputmode="numeric" min="0"></div>
+    </div>
+    <div class="btnbar">
+      <button class="btn primary" id="btn-add-prod" type="button">추가</button>
+      <button class="btn danger" id="btn-reset-prices" type="button">고친 가격 모두 되돌리기</button>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 설정 ══════════ -->
+<section id="view-settings" class="hidden" role="tabpanel" aria-labelledby="tab-settings">
+  <div class="card">
+    <h2>🤖 AI 연결 (무료)</h2>
+    <ol class="guide">
+      <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>에서 무료 API 키 만들기</li>
+      <li>아래 칸에 붙여넣고 [저장]</li>
+    </ol>
+    <label class="f" for="s-key">Gemini API 키</label>
+    <input type="password" id="s-key" autocomplete="off" placeholder="AIza…">
+    <label class="f" for="s-model">모델 (비워두면 자동)</label>
+    <input type="text" id="s-model" autocomplete="off" placeholder="자동">
+    <div class="btnbar"><button class="btn primary" id="btn-save-settings" type="button">저장</button></div>
+    <div class="status" id="settings-status" role="status" aria-live="polite"></div>
+    <p class="muted">무료 키는 보낸 통화 내용이 구글 서비스 개선에 쓰일 수 있습니다. 고객 이름·주소가 들어가므로, 꺼리신다면 AI Studio에서 결제를 연결한 유료 키를 쓰세요.</p>
+  </div>
+
+  <div class="card">
+    <h2>📞 통화 녹음 받기</h2>
+    <ol class="guide">
+      <li>갤럭시 전화 앱 → 설정 → 통화 녹음 → <b>자동 녹음</b> 켜기</li>
+      <li>통화가 끝나면 녹음 파일을 <b>공유 → 야통이</b> (홈 화면에 설치해야 공유 목록에 보여요)</li>
+      <li>안드로이드 앱(야통이 APK)을 쓰면 통화가 끝날 때 자동으로 정리됩니다</li>
+    </ol>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px">
+      <input type="checkbox" id="s-skip-short" style="width:22px;height:22px"> 10초 미만 짧은 통화는 건너뛰기
+    </label>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:8px">
+      <input type="checkbox" id="s-keep-nonorder" style="width:22px;height:22px"> 주문이 아닌 통화도 "확인 필요"로 남기기
+    </label>
+    <h3>최근 건너뛴 통화</h3>
+    <p class="muted">주문 내용이 없다고 판단해 저장하지 않은 통화입니다. 빠진 주문이 있는지 가끔 확인해 주세요.</p>
+    <ul class="skiplog" id="skiplog"></ul>
+  </div>
+
+  <div class="card">
+    <h2>💾 백업</h2>
+    <p class="muted">주문 기록은 이 기기에만 저장됩니다. 폰을 바꾸거나 앱을 지우기 전에 내보내기 하세요.</p>
+    <div class="btnbar">
+      <button class="btn" id="btn-export" type="button">⬇️ 백업 파일 내보내기</button>
+      <button class="btn" id="btn-import" type="button">⬆️ 백업 가져오기</button>
+      <button class="btn" id="btn-csv" type="button">📊 엑셀용(CSV) 내보내기</button>
+    </div>
+    <input type="file" id="import-file" accept="application/json,.json" class="hidden">
+    <div class="status" id="backup-status" role="status" aria-live="polite"></div>
+  </div>
+
+  <div class="card">
+    <h2>ℹ️ 안내</h2>
+    <p class="muted">야통이는 개인이 만든 주문 정리 도구이며 hy(한국야쿠르트)의 공식 앱이 아닙니다. 가격표는 hy 공식몰 프레딧의 공개 판매가를 주 1회 받아온 것으로, 현장 가격과 다르면 [🥛 제품] 탭에서 고쳐 쓰세요.</p>
+    <p class="muted">본인이 참여한 통화의 녹음은 통신비밀보호법상 처벌 대상이 아니지만, 고객에게 통화가 기록될 수 있음을 알리는 것을 권장합니다.</p>
+  </div>
+</section>
+
+</main>
+
+<div class="fixbar hidden" id="fixbar">
+  <div class="in">
+    <div class="tot" id="bar-total">0원</div>
+    <button class="btn danger hidden" id="btn-delete" type="button">삭제</button>
+    <button class="btn primary" id="btn-save" type="button">💾 저장</button>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<div class="modal hidden" id="confirm" role="dialog" aria-modal="true" aria-labelledby="confirm-msg">
+  <div class="box">
+    <p id="confirm-msg"></p>
+    <div class="btnbar">
+      <button class="btn" id="confirm-no" type="button">취소</button>
+      <button class="btn primary" id="confirm-yes" type="button">확인</button>
+    </div>
+  </div>
+</div>
+
+<script src="logic.js"></script>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const today = () => YT.dateStr(new Date());
+
+/* ══════════════ 저장소 ══════════════
+   안드로이드 앱에서는 화면(액티비티)과 백그라운드 서비스가 각자 WebView를 띄워 같은 localStorage를
+   함께 쓴다. 그래서 쓰기 직전에 항상 저장소를 다시 읽고(mutateOrders), 화면은 변화를 감지해 다시 그린다. */
+const K_ORDERS = "yatong_orders", K_SETTINGS = "yatong_settings", K_PRICES = "yatong_prices",
+      K_CATALOG = "yatong_catalog", K_RECENT = "yatong_recent_rec", K_SKIPPED = "yatong_skipped";
+
+function readJson(key, fallback) {
+  try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; } catch { return fallback; }
+}
+function writeJson(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+  catch { showToast("⚠️ 저장 공간이 부족합니다. 설정에서 백업 후 오래된 주문을 지워 주세요."); return false; }
+}
+
+let orders = [];
+let ordersRaw = null;
+function loadOrders() {
+  ordersRaw = localStorage.getItem(K_ORDERS);
+  const v = readJson(K_ORDERS, []);
+  orders = Array.isArray(v) ? v : [];
+}
+function mutateOrders(fn) {
+  loadOrders();
+  fn(orders);
+  const ok = writeJson(K_ORDERS, orders);
+  ordersRaw = localStorage.getItem(K_ORDERS);
+  return ok;
+}
+let settings = Object.assign({ apiKey: "", model: "", workingModel: "", skipShort: true, keepNonOrder: false }, readJson(K_SETTINGS, {}));
+function saveSettings() { writeJson(K_SETTINGS, settings); }
+function reloadSettings() { settings = Object.assign(settings, readJson(K_SETTINGS, {})); }
+
+let prices = Object.assign({ over: {}, custom: [] }, readJson(K_PRICES, {}));
+let baseCatalog = readJson(K_CATALOG, { updated: "", items: [] });
+let catalog = [];
+function rebuildCatalog() {
+  catalog = YT.effectiveCatalog(baseCatalog.items, prices);
+  el("dl-products").innerHTML = catalog.map(p => `<option value="${esc(p.name)}">${esc(YT.won(p.price))}</option>`).join("");
+}
+async function loadCatalog() {
+  try {
+    const res = await fetch("products.json", { cache: "no-cache" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    if (data && Array.isArray(data.items) && data.items.length) {
+      baseCatalog = data;
+      writeJson(K_CATALOG, data);
+    }
+  } catch { /* 오프라인 등 — 직전에 받아 둔 가격표를 그대로 쓴다 */ }
+  rebuildCatalog();
+  renderProducts();
+}
+
+/* ══════════════ 공통 UI ══════════════ */
+let toastTimer = null;
+function showToast(msg, ms) {
+  const t = el("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), ms || 3200);
+}
+function showStatus(id, kind, msg) { const n = el(id); n.className = "status show " + kind; n.textContent = msg; }
+function hideStatus(id) { el(id).className = "status"; }
+
+let confirmResolve = null;
+function askConfirm(msg, yesLabel) {
+  el("confirm-msg").textContent = msg;
+  el("confirm-yes").textContent = yesLabel || "확인";
+  el("confirm").classList.remove("hidden");
+  el("confirm-yes").focus();
+  return new Promise(res => { confirmResolve = res; });
+}
+function closeConfirm(v) { el("confirm").classList.add("hidden"); if (confirmResolve) { confirmResolve(v); confirmResolve = null; } }
+el("confirm-yes").onclick = () => closeConfirm(true);
+el("confirm-no").onclick = () => closeConfirm(false);
+el("confirm").addEventListener("click", e => { if (e.target === el("confirm")) closeConfirm(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !el("confirm").classList.contains("hidden")) closeConfirm(false); });
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); showToast("📋 복사했습니다"); }
+  catch {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch {}
+    ta.remove();
+    showToast(ok ? "📋 복사했습니다" : "복사하지 못했습니다");
+  }
+}
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+let currentView = "list";
+function showView(name) {
+  currentView = name;
+  ["list", "edit", "products", "settings"].forEach(v => {
+    el("view-" + v).classList.toggle("hidden", v !== name);
+    const tab = el("tab-" + v);
+    tab.classList.toggle("on", v === name);
+    tab.setAttribute("aria-selected", v === name ? "true" : "false");
+  });
+  el("fixbar").classList.toggle("hidden", name !== "edit");
+  el("main").classList.toggle("has-bar", name === "edit");
+  if (name === "list") renderList();
+  if (name === "products") renderProducts();
+  if (name === "settings") renderSettings();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll("nav.tabs button").forEach(b => {
+  b.onclick = () => {
+    if (b.dataset.view === "edit" && currentView !== "edit" && draft.id) newDraft(); // [➕ 새 접수]는 항상 빈 접수로
+    showView(b.dataset.view);
+  };
+});
+
+/* ══════════════ 주문 목록 ══════════════ */
+let filter = "active";
+let sumDate = today();
+
+function matchesQuery(o, q) {
+  if (!q) return true;
+  const hay = [o.name, o.phone, o.address, o.entry, o.memo, (o.items || []).map(i => i.name).join(" ")].join(" ").toLowerCase();
+  return hay.includes(q) || (q.replace(/\D/g, "").length >= 3 && hay.replace(/\D/g, "").includes(q.replace(/\D/g, "")));
+}
+
+function renderSummary() {
+  el("sum-date").value = sumDate;
+  const s = YT.daySummary(orders, sumDate);
+  if (!s.count) {
+    el("sum-body").innerHTML = `<p class="muted" style="margin-top:10px">${esc(YT.dateLabel(sumDate, today()))} 배송 주문이 없습니다.</p>`;
+    return;
+  }
+  el("sum-body").innerHTML =
+    `<div class="sum-total">${esc(YT.dateLabel(sumDate, today()))} · ${s.count}건 · ${esc(YT.won(s.total))}</div>` +
+    `<ul class="sum-list">${s.items.map(i => `<li><span>${esc(i.name)}</span><b>×${i.qty}</b></li>`).join("")}</ul>` +
+    `<div class="btnbar"><button class="btn small" id="sum-copy" type="button">📋 준비물 복사</button></div>`;
+  el("sum-copy").onclick = () => copyText(YT.summaryText(orders, sumDate, today()));
+}
+el("sum-date").onchange = e => { sumDate = YT.validDate(e.target.value) || today(); renderSummary(); };
+el("sum-today").onclick = () => { sumDate = today(); renderSummary(); };
+el("sum-tomorrow").onclick = () => { sumDate = YT.addDays(today(), 1); renderSummary(); };
+
+function orderCard(o) {
+  const items = (o.items || []).map(it =>
+    `<li class="${it.pid || YT.toPrice(it.price) ? "" : "unmatched"}"><span class="nm">${it.pid || YT.toPrice(it.price) ? "" : "⚠ "}${esc(it.name)} ×${YT.toQty(it.qty)}</span><span class="amt">${esc(YT.won(YT.lineTotal(it)))}</span></li>`).join("");
+  const tel = YT.phoneKey(o.phone);
+  const next = o.status === "new" ? `<button class="btn small primary" data-act="ok">확인 완료</button>`
+    : o.status === "ok" ? `<button class="btn small primary" data-act="done">배송완료</button>`
+    : o.status === "done" ? `<button class="btn small" data-act="ok">되돌리기</button>` : "";
+  return `<div class="card order st-${esc(o.status)}" data-id="${esc(o.id)}">
+    <div class="top">
+      <span class="tag ${esc(o.status)}">${esc(YT.STATUS_LABEL[o.status] || "")}</span>
+      <span class="who">${esc(o.name || "이름 미상")}</span>
+      ${tel ? `<a class="tel" href="tel:${esc(tel)}">📞 ${esc(o.phone)}</a>` : ""}
+    </div>
+    <div class="meta"><b>${esc(YT.dateLabel(o.date, today()))}</b>${o.time ? " " + esc(o.time) : ""}${o.pay && o.pay !== "미정" ? " · " + esc(o.pay) : ""}</div>
+    ${o.address ? `<div class="meta">📍 ${esc(o.address)}${o.entry ? " · " + esc(o.entry) : ""}</div>` : (o.entry ? `<div class="meta">📍 ${esc(o.entry)}</div>` : "")}
+    ${items ? `<ul>${items}</ul>` : ""}
+    <div class="total"><span>합계</span><span class="v">${esc(YT.won(YT.orderTotal(o)))}</span></div>
+    ${o.memo ? `<div class="meta">📝 ${esc(o.memo)}</div>` : ""}
+    <div class="btnbar">
+      ${next}
+      <button class="btn small" data-act="edit">수정</button>
+      <button class="btn small" data-act="copy">📋 복사</button>
+    </div>
+  </div>`;
+}
+
+function renderList() {
+  loadOrders();
+  renderSummary();
+  const q = el("q").value.trim().toLowerCase();
+  let list = orders.filter(o =>
+    filter === "all" ? true :
+    filter === "active" ? (o.status === "new" || o.status === "ok") :
+    filter === "new" ? o.status === "new" : o.status === "done"
+  ).filter(o => matchesQuery(o, q));
+
+  const newCount = orders.filter(o => o.status === "new").length;
+  document.querySelector('#filters [data-f="new"]').textContent = newCount ? `확인 필요 ${newCount}` : "확인 필요";
+
+  if (!list.length) {
+    el("list").innerHTML = `<div class="empty">${orders.length ? "조건에 맞는 주문이 없습니다." : "아직 접수된 주문이 없습니다.\n통화 녹음을 공유하거나 [➕ 새 접수]로 시작하세요."}</div>`;
+    return;
+  }
+  const upcoming = filter === "active" || filter === "new";
+  // 진행 중: 배송일 미정(확인이 먼저 필요) → 가까운 배송일 순. 완료·전체: 최근 순.
+  list.sort((a, b) => upcoming
+    ? (a.date || "").localeCompare(b.date || "") || (a.createdAt || 0) - (b.createdAt || 0)
+    : (b.date || "9999").localeCompare(a.date || "9999") || (b.createdAt || 0) - (a.createdAt || 0));
+  let html = "", lastDate = null;
+  list.forEach(o => {
+    if (o.date !== lastDate) {
+      lastDate = o.date;
+      html += `<div class="day-head">${esc(YT.dateLabel(o.date, today()))}</div>`;
+    }
+    html += orderCard(o);
+  });
+  el("list").innerHTML = html;
+}
+el("filters").onclick = e => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  filter = b.dataset.f;
+  document.querySelectorAll("#filters .chip").forEach(c => c.classList.toggle("on", c === b));
+  renderList();
+};
+el("q").oninput = renderList;
+el("list").onclick = e => {
+  const btn = e.target.closest("button[data-act]"); if (!btn) return;
+  const id = btn.closest(".order").dataset.id;
+  const o = orders.find(x => x.id === id); if (!o) return;
+  const act = btn.dataset.act;
+  if (act === "edit") { openOrder(id); return; }
+  if (act === "copy") { copyText(YT.orderText(o, today())); return; }
+  if (act === "ok" && o.status === "new" && (o.items || []).some(it => !it.pid && !YT.toPrice(it.price))) {
+    showToast("⚠ 제품·가격이 정해지지 않은 품목이 있어요. 먼저 확인해 주세요.");
+    openOrder(id);
+    return;
+  }
+  mutateOrders(list => { const t = list.find(x => x.id === id); if (t) { t.status = act; t.updatedAt = Date.now(); } });
+  renderList();
+};
+
+/* ══════════════ 접수 / 수정 화면 ══════════════ */
+function emptyDraft() {
+  return { id: "", status: "ok", name: "", phone: "", address: "", entry: "", date: "", time: "", items: [], pay: "미정", memo: "", summary: "", transcript: "" };
+}
+let draft = emptyDraft();
+let pendingAudio = null;   // 직접 고른 녹음 파일 (AI 정리 전)
+let callerInfo = null;     // 안드로이드 앱이 알려준 통화 상대(번호·이름)
+
+el("f-pay").innerHTML = YT.PAY_OPTIONS.map(p => `<option>${esc(p)}</option>`).join("");
+
+const FIELD_IDS = { name: "f-name", phone: "f-phone", address: "f-address", entry: "f-entry", date: "f-date", time: "f-time", pay: "f-pay", status: "f-status", memo: "f-memo", transcript: "f-transcript" };
+Object.entries(FIELD_IDS).forEach(([k, id]) => {
+  el(id).addEventListener("input", () => { draft[k] = el(id).value; });
+  el(id).addEventListener("change", () => { draft[k] = el(id).value; });
+});
+// 단골 고객: 같은 번호의 지난 주문에서 주소·전달 방법을 채워 준다 (비어 있을 때만)
+el("f-phone").addEventListener("blur", () => {
+  draft.phone = el("f-phone").value = YT.normPhone(el("f-phone").value);
+  fillFromPastOrder();
+});
+function fillFromPastOrder() {
+  const key = YT.phoneKey(draft.phone);
+  if (key.length < 9) return;
+  const past = orders.filter(o => o.id !== draft.id && YT.phoneKey(o.phone) === key)
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+  if (!past) return;
+  const filled = [];
+  if (!draft.name && past.name) { draft.name = past.name; filled.push("이름"); }
+  if (!draft.address && past.address) { draft.address = past.address; filled.push("주소"); }
+  if (!draft.entry && past.entry) { draft.entry = past.entry; filled.push("전달 방법"); }
+  if (filled.length) { fillForm(); showToast(`지난 주문에서 ${filled.join("·")}을(를) 불러왔어요`); }
+}
+
+function fillForm() {
+  Object.entries(FIELD_IDS).forEach(([k, id]) => { el(id).value = draft[k] || (k === "pay" ? "미정" : k === "status" ? "ok" : ""); });
+  el("tr-details").classList.toggle("hidden", !draft.transcript);
+  el("form-title").textContent = draft.id ? "주문 수정" : "② 주문 내용 확인";
+  el("source-card").classList.toggle("hidden", !!draft.id);
+  el("btn-delete").classList.toggle("hidden", !draft.id);
+  renderItems();
+}
+
+function renderItems() {
+  const box = el("items");
+  if (!draft.items.length) {
+    box.innerHTML = `<p class="muted">품목이 없습니다. [＋ 품목 추가]를 눌러 넣어 주세요.</p>`;
+  } else {
+    box.innerHTML = draft.items.map((it, i) => {
+      const unmatched = !it.pid && !YT.toPrice(it.price);
+      return `<div class="item ${unmatched ? "unmatched" : ""}" data-i="${i}">
+        <div class="head">
+          <input type="text" class="it-name" list="dl-products" value="${esc(it.name)}" placeholder="제품명 (입력하면 목록에서 고를 수 있어요)" aria-label="제품명" autocomplete="off">
+          <button type="button" class="del" aria-label="품목 삭제">✕</button>
+        </div>
+        <div class="line">
+          <div class="qty">
+            <button type="button" data-q="-1" aria-label="수량 줄이기">−</button>
+            <input type="number" class="it-qty" value="${YT.toQty(it.qty)}" min="1" inputmode="numeric" aria-label="수량">
+            <button type="button" data-q="1" aria-label="수량 늘리기">＋</button>
+          </div>
+          <span class="muted">×</span>
+          <input type="number" class="price it-price" value="${YT.toPrice(it.price) || ""}" min="0" inputmode="numeric" placeholder="단가" aria-label="단가(원)">
+          <span class="sub">${esc(YT.won(YT.lineTotal(it)))}</span>
+        </div>
+        ${unmatched ? `<div class="warn">⚠ 제품을 목록에서 고르거나 단가를 넣어 주세요${it.spoken ? ` — 고객 표현: “${esc(it.spoken)}”` : ""}</div>` : ""}
+      </div>`;
+    }).join("");
+  }
+  updateTotals();
+}
+function updateTotals() {
+  const t = YT.won(YT.orderTotal(draft));
+  el("grand").textContent = t;
+  el("bar-total").textContent = "합계 " + t;
+}
+function refreshRow(row, it) {
+  row.querySelector(".sub").textContent = YT.won(YT.lineTotal(it));
+  updateTotals();
+}
+el("items").addEventListener("input", e => {
+  const row = e.target.closest(".item"); if (!row) return;
+  const it = draft.items[+row.dataset.i]; if (!it) return;
+  if (e.target.classList.contains("it-name")) {
+    it.name = e.target.value;
+    const p = catalog.find(x => x.name === it.name.trim());
+    if (p) { it.pid = p.id; it.price = p.price; row.querySelector(".it-price").value = p.price; row.classList.remove("unmatched"); const w = row.querySelector(".warn"); if (w) w.remove(); }
+    else it.pid = "";
+  } else if (e.target.classList.contains("it-qty")) {
+    it.qty = e.target.value === "" ? 1 : YT.toQty(e.target.value);
+  } else if (e.target.classList.contains("it-price")) {
+    it.price = YT.toPrice(e.target.value);
+  }
+  refreshRow(row, it);
+});
+el("items").addEventListener("click", e => {
+  const row = e.target.closest(".item"); if (!row) return;
+  const i = +row.dataset.i, it = draft.items[i]; if (!it) return;
+  if (e.target.closest(".del")) { draft.items.splice(i, 1); renderItems(); return; }
+  const qb = e.target.closest("button[data-q]");
+  if (qb) {
+    it.qty = Math.max(1, YT.toQty(it.qty) + Number(qb.dataset.q));
+    row.querySelector(".it-qty").value = it.qty;
+    refreshRow(row, it);
+  }
+});
+el("btn-add-item").onclick = () => {
+  draft.items.push({ pid: "", name: "", qty: 1, price: 0 });
+  renderItems();
+  const inputs = el("items").querySelectorAll(".it-name");
+  inputs[inputs.length - 1].focus();
+};
+
+function newDraft() {
+  draft = emptyDraft();
+  pendingAudio = null;
+  el("audio-file").value = "";
+  el("audio-name").textContent = "";
+  el("transcript").value = "";
+  hideStatus("ai-status");
+  fillForm();
+}
+function openOrder(id) {
+  loadOrders();
+  const o = orders.find(x => x.id === id); if (!o) return;
+  draft = JSON.parse(JSON.stringify(Object.assign(emptyDraft(), o)));
+  fillForm();
+  showView("edit");
+}
+el("btn-reset").onclick = async () => {
+  if (await askConfirm("입력한 내용을 모두 지우고 처음부터 다시 쓸까요?", "지우기")) newDraft();
+};
+el("audio-file").onchange = e => {
+  pendingAudio = e.target.files[0] || null;
+  el("audio-name").textContent = pendingAudio ? `🎙 ${pendingAudio.name} (${(pendingAudio.size / 1048576).toFixed(1)}MB)` : "";
+};
+
+function cleanItems(items) {
+  return (items || []).filter(it => (it.name || "").trim())
+    .map(it => ({ pid: it.pid || "", name: it.name.trim(), qty: YT.toQty(it.qty), price: YT.toPrice(it.price), spoken: it.spoken || "" }));
+}
+el("btn-save").onclick = async () => {
+  draft.phone = YT.normPhone(draft.phone);
+  draft.date = YT.validDate(draft.date);
+  const items = cleanItems(draft.items);
+  if (!items.length && !draft.name && !draft.phone) { showToast("고객명이나 품목을 먼저 입력해 주세요."); return; }
+  const noPrice = items.filter(it => !it.price);
+  if (noPrice.length && !(await askConfirm(`단가가 없는 품목이 ${noPrice.length}개 있습니다 (합계에 0원으로 들어갑니다).\n그대로 저장할까요?`, "그대로 저장"))) return;
+  if (!draft.date && draft.status !== "cancel" && !(await askConfirm("배송일이 비어 있습니다. 그대로 저장할까요?", "그대로 저장"))) return;
+  const rec = Object.assign({}, draft, { items, updatedAt: Date.now() });
+  if (!rec.id) { rec.id = "o" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); rec.createdAt = Date.now(); }
+  const ok = mutateOrders(list => {
+    const i = list.findIndex(x => x.id === rec.id);
+    if (i >= 0) list[i] = Object.assign({}, list[i], rec); else list.push(rec);
+  });
+  if (!ok) return;
+  if (rec.date) sumDate = rec.date;
+  newDraft();
+  showView("list");
+  showToast("💾 저장했습니다");
+};
+el("btn-delete").onclick = async () => {
+  if (!draft.id) return;
+  if (!(await askConfirm("이 주문을 삭제할까요? 되돌릴 수 없습니다.", "삭제"))) return;
+  const id = draft.id;
+  mutateOrders(list => { const i = list.findIndex(x => x.id === id); if (i >= 0) list.splice(i, 1); });
+  newDraft();
+  showView("list");
+  showToast("삭제했습니다");
+};
+
+/* ══════════════ Gemini AI ══════════════ */
+const INLINE_MAX_BYTES = 12 * 1024 * 1024; // 이보다 크면 Files API로 먼저 올린다 (인라인 요청 20MB 제한)
+const MODEL_FALLBACKS = ["gemini-flash-latest", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
+const API = "https://generativelanguage.googleapis.com";
+
+function guessMime(file) {
+  if (file.type && /^(audio|video)\//.test(file.type)) return file.type === "audio/x-m4a" ? "audio/mp4" : file.type;
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  return { m4a: "audio/mp4", mp4: "audio/mp4", "3gp": "video/3gpp", amr: "audio/amr", mp3: "audio/mpeg",
+           aac: "audio/aac", ogg: "audio/ogg", wav: "audio/wav", opus: "audio/opus" }[ext] || "audio/mpeg";
+}
+function fileToBase64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(",")[1]);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+function audioDuration(file) {
+  return new Promise(resolve => {
+    try {
+      const url = URL.createObjectURL(file);
+      const a = document.createElement("audio");
+      a.preload = "metadata";
+      let done = false;
+      const finish = d => { if (done) return; done = true; try { URL.revokeObjectURL(url); } catch {} resolve(d); };
+      a.onloadedmetadata = () => finish(isFinite(a.duration) && a.duration > 0 ? a.duration : NaN);
+      a.onerror = () => finish(NaN);
+      setTimeout(() => finish(NaN), 4000);
+      a.src = url;
+    } catch { resolve(NaN); }
+  });
+}
+
+// 큰 녹음은 Gemini Files API에 먼저 올리고 참조만 보낸다. 끝나면(성공·실패 모두) 원격 파일을 지운다.
+async function uploadAudio(file, key, mime) {
+  const boundary = "yatong" + Date.now() + Math.random().toString(36).slice(2);
+  const meta = JSON.stringify({ file: { display_name: "call-recording" } });
+  const pre = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: ${mime}\r\n\r\n`;
+  const body = new Blob([pre, file, `\r\n--${boundary}--`], { type: `multipart/related; boundary=${boundary}` });
+  let res;
+  try {
+    res = await fetch(`${API}/upload/v1beta/files?uploadType=multipart&key=${encodeURIComponent(key)}`,
+      { method: "POST", headers: { "Content-Type": `multipart/related; boundary=${boundary}` }, body });
+  } catch { throw new Error("네트워크 오류"); }
+  if (!res.ok) throw new Error(`녹음 파일 업로드 실패 (HTTP ${res.status})`);
+  const f = (await res.json()).file;
+  if (!f || !f.name) throw new Error("녹음 파일 업로드 실패");
+  const cleanup = async () => { try { await fetch(`${API}/v1beta/${f.name}?key=${encodeURIComponent(key)}`, { method: "DELETE" }); } catch {} };
+  try {
+    let state = f.state, uri = f.uri;
+    for (let i = 0; state === "PROCESSING" && i < 45; i++) {
+      await new Promise(r => setTimeout(r, 2000));
+      const c = await fetch(`${API}/v1beta/${f.name}?key=${encodeURIComponent(key)}`);
+      if (!c.ok) break;
+      const info = await c.json(); state = info.state; uri = info.uri;
+    }
+    if (state !== "ACTIVE" || !uri) throw new Error("녹음 파일 처리가 지연되고 있습니다");
+    return { fileUri: uri, mimeType: f.mimeType || mime, cleanup };
+  } catch (err) { await cleanup(); throw err; }
+}
+
+async function callGemini(parts, withTranscript) {
+  const key = (settings.apiKey || "").trim();
+  if (!key) throw new Error("NO_KEY");
+  const tryList = [];
+  const add = m => { m = (m || "").trim(); if (m && !tryList.includes(m)) tryList.push(m); };
+  add(settings.model); add(settings.workingModel); MODEL_FALLBACKS.forEach(add);
+  const body = JSON.stringify({
+    contents: [{ role: "user", parts }],
+    generationConfig: { temperature: 0.1, responseMimeType: "application/json", responseSchema: YT.aiSchema(withTranscript) },
+  });
+  let lastErr = "알 수 없는 오류";
+  for (const model of tryList) {
+    let res;
+    try {
+      res = await fetch(`${API}/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,
+        { method: "POST", headers: { "Content-Type": "application/json" }, body });
+    } catch { throw new Error("네트워크 오류"); }
+    if (res.ok) {
+      const data = await res.json();
+      const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
+      if (!text) throw new Error("AI 응답이 비어 있습니다");
+      if (settings.workingModel !== model) { reloadSettings(); settings.workingModel = model; saveSettings(); }
+      try { return JSON.parse(text); } catch { throw new Error("AI 응답을 읽지 못했습니다"); }
+    }
+    let emsg = ""; try { emsg = (await res.json()).error?.message || ""; } catch {}
+    lastErr = `HTTP ${res.status}` + (emsg ? ": " + emsg.slice(0, 200) : "");
+    // 모델이 없어졌을 때만 다음 후보로. 키·한도 문제면 바로 중단.
+    if (!(res.status === 404 || /not found|no longer|not supported|unsupported|does not exist/i.test(emsg))) break;
+  }
+  throw new Error(lastErr);
+}
+function friendlyError(err) {
+  const m = (err && err.message) || String(err);
+  if (m === "NO_KEY") return "Gemini API 키가 없습니다. [⚙️ 설정]에서 먼저 등록해 주세요 (무료, 1분).";
+  if (/HTTP 429|RESOURCE_EXHAUSTED|quota/i.test(m)) return "무료 사용 한도에 잠시 걸렸습니다. 1분쯤 뒤에 다시 시도해 주세요.";
+  if (/HTTP 40[013]|API key/i.test(m)) return "API 키가 올바르지 않습니다. [⚙️ 설정]에서 키를 확인해 주세요.";
+  if (/네트워크/.test(m)) return "인터넷 연결을 확인한 뒤 다시 시도해 주세요.";
+  if (/업로드|처리가 지연/.test(m)) return "녹음 파일 전송에 실패했습니다. 와이파이에서 다시 시도해 주세요.";
+  return "AI 정리에 실패했습니다. 잠시 후 다시 시도해 주세요.";
+}
+
+/* 녹음 파일 또는 텍스트 → 정리된 주문 필드 */
+async function analyze({ file, text, caller }) {
+  const hint = caller && caller.phone
+    ? `\n\n참고정보 — 통화 상대방 전화번호(전화기 기록): ${caller.phone}` + (caller.contactName ? `, 연락처에 저장된 이름: ${caller.contactName}` : "")
+    : "";
+  const prompt = YT.buildPrompt(catalog, today());
+  let result;
+  if (file) {
+    const mime = guessMime(file);
+    const promptText = prompt + YT.PROMPT_AUDIO_EXTRA + hint + (text ? `\n\n참고 메모:\n${text}` : "");
+    if (file.size > INLINE_MAX_BYTES) {
+      const up = await uploadAudio(file, (settings.apiKey || "").trim(), mime);
+      try { result = await callGemini([{ text: promptText }, { fileData: { mimeType: up.mimeType, fileUri: up.fileUri } }], true); }
+      finally { await up.cleanup(); }
+    } else {
+      result = await callGemini([{ text: promptText }, { inlineData: { mimeType: mime, data: await fileToBase64(file) } }], true);
+    }
+  } else {
+    result = await callGemini([{ text: prompt + hint + "\n\n통화 내용:\n" + text }], false);
+  }
+  const n = YT.normalizeAiResult(result, catalog, caller);
+  if (!file && text) n.transcript = text;
+  return n;
+}
+
+let aiBusy = false;
+el("btn-ai").onclick = async () => {
+  if (aiBusy) return;
+  const text = el("transcript").value.trim();
+  if (!pendingAudio && !text) { showStatus("ai-status", "err", "먼저 녹음 파일을 고르거나 통화 내용을 붙여넣어 주세요."); return; }
+  if (!catalog.length) { showStatus("ai-status", "err", "제품 목록을 아직 받지 못했습니다. 인터넷 연결 후 앱을 다시 열어 주세요."); return; }
+  aiBusy = true; el("btn-ai").disabled = true;
+  showStatus("ai-status", "info", pendingAudio ? "⏳ 녹음을 듣고 주문을 정리하는 중… (30초~1분)" : "⏳ 주문을 정리하는 중…");
+  try {
+    const n = await analyze({ file: pendingAudio, text, caller: callerInfo });
+    const keepId = draft.id, keepStatus = draft.status;
+    draft = Object.assign(emptyDraft(), n, { id: keepId, status: keepStatus });
+    delete draft.isOrder;
+    if (!draft.date) draft.date = "";
+    fillFromPastOrder();
+    fillForm();
+    const unmatched = draft.items.filter(it => !it.pid).length;
+    showStatus("ai-status", n.isOrder ? "ok" : "info",
+      !n.isOrder ? "ℹ️ 주문 내용을 찾지 못했습니다. 아래에 직접 입력하거나 통화 내용을 확인해 주세요."
+      : unmatched ? `✅ 정리했습니다. ⚠ 표시된 품목 ${unmatched}개는 제품을 직접 골라 주세요.`
+      : "✅ 정리했습니다. 아래 내용을 확인하고 저장해 주세요.");
+    el("form-title").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (err) {
+    showStatus("ai-status", "err", friendlyError(err));
+  } finally {
+    aiBusy = false; el("btn-ai").disabled = false;
+  }
+};
+
+/* ══════════════ 공유·자동 감지로 들어온 녹음 → 자동 정리 ══════════════
+   녹음이 들어오면 바로 AI로 정리해 "확인 필요" 주문으로 저장한다(백그라운드에서도 동작).
+   금액이 걸린 내용이라 자동 저장분은 반드시 사람이 [확인 완료]를 눌러야 "접수"가 된다. */
+function setBusy(msg) { const b = el("busy"); b.textContent = msg || ""; b.classList.toggle("show", !!msg); }
+
+function alreadyHandled(name) {
+  if (!name) return false;
+  const now = Date.now(), m = readJson(K_RECENT, {});
+  Object.keys(m).forEach(k => { if (now - m[k] > 10 * 60 * 1000) delete m[k]; });
+  const seen = !!m[name];
+  if (!seen) m[name] = now;
+  writeJson(K_RECENT, m);
+  return seen;
+}
+function logSkipped(caller, summary) {
+  const log = readJson(K_SKIPPED, []);
+  log.unshift({ at: Date.now(), who: (caller && (caller.contactName || caller.phone)) || "", summary: summary || "" });
+  writeJson(K_SKIPPED, log.slice(0, 20));
+}
+function newId() { return "o" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+let queue = Promise.resolve();
+function enqueueRecording(file, caller) {
+  queue = queue.then(() => processRecording(file, caller)).catch(() => {});
+  return queue;
+}
+async function processRecording(file, caller) {
+  reloadSettings();
+  if (alreadyHandled(file.name)) return;
+  if (settings.skipShort !== false) {
+    const dur = await audioDuration(file);
+    if (isFinite(dur) && dur < 10) { showToast(`📵 ${Math.round(dur)}초짜리 짧은 통화는 건너뛰었어요`); return; }
+  }
+  const who = (caller && (caller.contactName || caller.phone)) || "통화";
+  setBusy(`🤖 ${who} 녹음을 정리하는 중…`);
+  let rec;
+  try {
+    if (!catalog.length) await loadCatalog();
+    const n = await analyze({ file, text: "", caller });
+    if (!n.isOrder && !settings.keepNonOrder) {
+      logSkipped(caller, n.summary);
+      showToast("주문 내용이 없는 통화라 저장하지 않았어요");
+      return;
+    }
+    delete n.isOrder;
+    rec = Object.assign(emptyDraft(), n, { status: "new" });
+  } catch (err) {
+    // 정리에 실패해도 통화가 있었다는 사실은 남긴다 → 사람이 녹음을 다시 공유해 재시도
+    rec = Object.assign(emptyDraft(), {
+      status: "new", name: (caller && caller.contactName) || "", phone: YT.normPhone(caller && caller.phone),
+      memo: `⚠ 자동 정리 실패 — ${friendlyError(err)} 통화 녹음을 다시 공유해 주세요.`,
+    });
+  } finally {
+    setBusy("");
+  }
+  rec.id = newId(); rec.createdAt = rec.updatedAt = Date.now(); rec.auto = true;
+  // 단골이면 지난 주문의 주소로 보완
+  loadOrders();
+  const key = YT.phoneKey(rec.phone);
+  if (key.length >= 9) {
+    const past = orders.filter(o => YT.phoneKey(o.phone) === key).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+    if (past) { rec.name = rec.name || past.name; rec.address = rec.address || past.address; rec.entry = rec.entry || past.entry; }
+  }
+  mutateOrders(list => list.push(rec));
+  showToast("🆕 새 주문이 접수됐어요 — 내용을 확인해 주세요", 4500);
+  if (document.visibilityState === "visible") {
+    if (currentView === "edit" && (draft.id || draft.items.length || draft.name)) renderList(); // 쓰던 내용은 건드리지 않는다
+    else openOrder(rec.id);
+  }
+}
+
+// PWA 공유(Web Share Target): 서비스 워커가 캐시에 넣어 둔 녹음을 꺼낸다
+async function loadShared() {
+  if (!("caches" in window)) return;
+  try {
+    const cache = await caches.open("yatong-share");
+    const fileRes = await cache.match("./shared-file");
+    const textRes = await cache.match("./shared-text");
+    if (fileRes) {
+      const blob = await fileRes.blob();
+      const name = decodeURIComponent(fileRes.headers.get("X-File-Name") || "통화녹음.m4a");
+      await cache.delete("./shared-file");
+      enqueueRecording(new File([blob], name, { type: blob.type }), null);
+    }
+    if (textRes) {
+      const text = await textRes.text();
+      await cache.delete("./shared-text");
+      if (text && !fileRes) { newDraft(); el("transcript").value = text; showView("edit"); }
+    }
+  } catch {}
+  history.replaceState(null, "", location.pathname);
+}
+
+// 안드로이드 앱(yatong-android)과의 연결 — 매통이와 같은 방식
+let nativeShare = null;
+window.__nativeMonitoring = on => { el("badge").textContent = on ? "자동 감지 켜짐" : "수동 사용"; el("badge").classList.toggle("on", !!on); };
+window.__nativeCallInfo = (phone, callType, contactName) => { callerInfo = { phone: phone || "", callType: callType || "", contactName: contactName || "" }; };
+window.__nativeShareBegin = (name, mime) => { nativeShare = { name, mime, parts: [], caller: callerInfo }; callerInfo = null; };
+window.__nativeShareChunk = b64 => { if (nativeShare) nativeShare.parts.push(b64); };
+window.__nativeShareEnd = () => {
+  if (!nativeShare) return;
+  const s = nativeShare; nativeShare = null;
+  try {
+    const bin = atob(s.parts.join(""));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    enqueueRecording(new File([bytes], s.name || "통화녹음.m4a", { type: s.mime || "audio/mp4" }), s.caller);
+  } catch { showToast("녹음 파일을 불러오지 못했습니다"); }
+};
+
+/* ══════════════ 제품·가격 ══════════════ */
+function renderProducts() {
+  el("cat-info").textContent = baseCatalog.items.length
+    ? `기본 가격표 ${baseCatalog.items.length}개 · ${baseCatalog.updated || "?"} 기준 (hy 공식몰 프레딧 판매가, 주 1회 자동 갱신)`
+    : "가격표를 아직 받지 못했습니다. 인터넷에 연결한 뒤 앱을 다시 열어 주세요.";
+  const q = YT.normName(el("pq").value);
+  const list = catalog.filter(p => !q || YT.normName(p.name).includes(q) || YT.normName(p.cat).includes(q));
+  list.sort((a, b) => (b.custom ? 1 : 0) - (a.custom ? 1 : 0) || (b.edited ? 1 : 0) - (a.edited ? 1 : 0) || a.cat.localeCompare(b.cat, "ko") || a.name.localeCompare(b.name, "ko"));
+  el("prod-list").innerHTML = list.length ? list.map(p => `<div class="prod" data-id="${esc(p.id)}">
+      <div class="nm">${esc(p.name)}<small>${esc(p.cat)}${p.edited ? ` · <span class="ed">내 가격</span> (기본 ${esc(YT.won(p.basePrice))})` : ""}</small></div>
+      <input type="number" value="${p.price}" min="0" inputmode="numeric" aria-label="${esc(p.name)} 가격(원)">
+      ${p.custom ? `<button class="x" type="button" aria-label="${esc(p.name)} 삭제">✕</button>` : ""}
+    </div>`).join("") : `<div class="empty">검색 결과가 없습니다.</div>`;
+}
+el("pq").oninput = renderProducts;
+el("prod-list").addEventListener("change", e => {
+  const row = e.target.closest(".prod"); if (!row || e.target.tagName !== "INPUT") return;
+  const id = row.dataset.id, v = e.target.value;
+  const c = prices.custom.find(x => String(x.id) === id);
+  if (c) c.price = YT.toPrice(v);
+  else {
+    const base = baseCatalog.items.find(x => String(x.id) === id);
+    if (v === "" || (base && YT.toPrice(v) === Number(base.price))) delete prices.over[id];
+    else prices.over[id] = YT.toPrice(v);
+  }
+  writeJson(K_PRICES, prices);
+  rebuildCatalog(); renderProducts();
+  showToast("가격을 저장했습니다");
+});
+el("prod-list").addEventListener("click", async e => {
+  const x = e.target.closest(".x"); if (!x) return;
+  const id = x.closest(".prod").dataset.id;
+  if (!(await askConfirm("이 제품을 목록에서 지울까요?", "지우기"))) return;
+  prices.custom = prices.custom.filter(c => String(c.id) !== id);
+  writeJson(K_PRICES, prices); rebuildCatalog(); renderProducts();
+});
+el("btn-add-prod").onclick = () => {
+  const name = el("np-name").value.trim();
+  if (!name) { showToast("제품명을 입력해 주세요"); return; }
+  if (catalog.some(p => YT.normName(p.name) === YT.normName(name))) { showToast("같은 이름의 제품이 이미 있습니다"); return; }
+  prices.custom.push({ id: "c" + Date.now().toString(36), name, price: YT.toPrice(el("np-price").value) });
+  writeJson(K_PRICES, prices);
+  el("np-name").value = ""; el("np-price").value = "";
+  rebuildCatalog(); renderProducts();
+  showToast("제품을 추가했습니다");
+};
+el("btn-reset-prices").onclick = async () => {
+  const n = Object.keys(prices.over).length;
+  if (!n) { showToast("고친 가격이 없습니다"); return; }
+  if (!(await askConfirm(`직접 고친 가격 ${n}개를 기본 가격으로 되돌릴까요?`, "되돌리기"))) return;
+  prices.over = {};
+  writeJson(K_PRICES, prices); rebuildCatalog(); renderProducts();
+};
+
+/* ══════════════ 설정·백업 ══════════════ */
+function renderSettings() {
+  reloadSettings();
+  el("s-key").value = settings.apiKey || "";
+  el("s-model").value = settings.model || "";
+  el("s-skip-short").checked = settings.skipShort !== false;
+  el("s-keep-nonorder").checked = !!settings.keepNonOrder;
+  const log = readJson(K_SKIPPED, []);
+  el("skiplog").innerHTML = log.length
+    ? log.map(x => `<li><b>${esc(new Date(x.at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }))}</b> ${esc(x.who)}<br>${esc(x.summary || "(내용 없음)")}</li>`).join("")
+    : `<li class="muted">없습니다.</li>`;
+}
+el("btn-save-settings").onclick = () => {
+  reloadSettings();
+  settings.apiKey = el("s-key").value.trim();
+  settings.model = el("s-model").value.trim();
+  saveSettings();
+  showStatus("settings-status", "ok", settings.apiKey ? "✅ 저장했습니다." : "저장했습니다. (API 키가 비어 있어 AI 정리는 동작하지 않습니다)");
+};
+el("s-skip-short").onchange = e => { reloadSettings(); settings.skipShort = e.target.checked; saveSettings(); };
+el("s-keep-nonorder").onchange = e => { reloadSettings(); settings.keepNonOrder = e.target.checked; saveSettings(); };
+
+el("btn-export").onclick = () => {
+  loadOrders();
+  // API 키는 백업 파일에 넣지 않는다 (파일을 남에게 보내도 키가 새지 않게)
+  download(`야통이-백업-${today()}.json`, JSON.stringify({ app: "yatong", version: 1, exportedAt: new Date().toISOString(), orders, prices }, null, 1), "application/json");
+  showStatus("backup-status", "ok", `✅ 주문 ${orders.length}건을 내보냈습니다.`);
+};
+el("btn-csv").onclick = () => {
+  loadOrders();
+  if (!orders.length) { showToast("내보낼 주문이 없습니다"); return; }
+  const sorted = orders.slice().sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.createdAt || 0) - (b.createdAt || 0));
+  download(`야통이-주문-${today()}.csv`, YT.toCsv(sorted), "text/csv;charset=utf-8");
+};
+el("btn-import").onclick = () => el("import-file").click();
+el("import-file").onchange = async e => {
+  const file = e.target.files[0]; e.target.value = "";
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!data || data.app !== "yatong" || !Array.isArray(data.orders)) throw new Error("형식");
+    const incoming = data.orders.filter(o => o && o.id);
+    if (!(await askConfirm(`백업의 주문 ${incoming.length}건을 가져올까요?\n같은 주문은 더 최근에 고친 쪽을 남기고, 지금 있는 주문은 지우지 않습니다.`, "가져오기"))) return;
+    let added = 0, updated = 0;
+    mutateOrders(list => incoming.forEach(o => {
+      const i = list.findIndex(x => x.id === o.id);
+      if (i < 0) { list.push(o); added++; }
+      else if ((o.updatedAt || 0) > (list[i].updatedAt || 0)) { list[i] = o; updated++; }
+    }));
+    if (data.prices && typeof data.prices === "object") {
+      prices.over = Object.assign({}, data.prices.over || {}, prices.over);
+      (data.prices.custom || []).forEach(c => { if (c && c.id && !prices.custom.some(x => x.id === c.id)) prices.custom.push(c); });
+      writeJson(K_PRICES, prices); rebuildCatalog();
+    }
+    showStatus("backup-status", "ok", `✅ 새로 ${added}건, 갱신 ${updated}건을 가져왔습니다.`);
+  } catch {
+    showStatus("backup-status", "err", "야통이 백업 파일이 아니거나 내용이 손상되었습니다.");
+  }
+};
+
+/* ══════════════ 시작 ══════════════ */
+function refreshIfChanged() {
+  if (localStorage.getItem(K_ORDERS) === ordersRaw) return;
+  if (currentView === "list") renderList(); else loadOrders();
+}
+window.addEventListener("storage", e => { if (e.key === K_ORDERS) refreshIfChanged(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshIfChanged(); });
+setInterval(() => { if (document.visibilityState === "visible") refreshIfChanged(); }, 4000);
+
+loadOrders();
+rebuildCatalog();
+fillForm();
+renderList();
+loadCatalog();
+if (new URLSearchParams(location.search).get("shared")) loadShared();
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
