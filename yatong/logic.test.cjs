@@ -23,8 +23,19 @@ assert.ok(cat2.find(p => p.id === "c1").custom);
 assert.equal(YT.matchProduct(cat, { id: will.id }).name, "헬리코박터 프로젝트 윌");
 assert.equal(YT.matchProduct(cat, { id: "없는ID", name: "헬리코박터 프로젝트 윌" }).id, will.id);
 assert.equal(YT.matchProduct(cat, { name: "헬리코박터프로젝트윌" }).id, will.id); // 띄어쓰기 무시
-assert.equal(YT.matchProduct(cat, { name: "윌" }), null, "'윌'은 여러 제품에 걸리므로 자동 확정하면 안 됨");
-assert.equal(YT.matchProduct(cat, { name: "없는 제품" }), null);
+// 줄여 말한 이름은 가장 기본인 낱개 제품으로 "추정"한다 (가격은 채우고 확인 표시)
+const g = (name) => YT.resolveProduct(cat, { name });
+assert.equal(g("윌").product.name, "헬리코박터 프로젝트 윌");
+assert.equal(g("윌").guess, true);
+assert.equal(g("헬리코박터 프로젝트 윌").guess, false);
+assert.equal(YT.resolveProduct(cat, { id: will.id, sure: false }).guess, true, "AI가 추정이라고 하면 추정 표시");
+assert.ok(g("쿠퍼스").product.name.startsWith("쿠퍼스"));
+assert.ok(g("야쿠르트").product.name.includes("야쿠르트"));
+assert.equal(YT.isBundle(g("야쿠르트").product.name), false, "박스라고 안 했으면 낱개");
+assert.equal(YT.resolveProduct(cat, { spoken: "윌 두 개" }).product.id, will.id, "수량 표현이 붙어도 찾는다");
+assert.ok(YT.candidates(cat, "윌").length >= 3, "'윌' 후보가 여러 개 나와야 고를 수 있다");
+assert.equal(YT.candidates(cat, "윌")[0].id, will.id);
+assert.equal(YT.resolveProduct(cat, { name: "완전히없는제품zz" }), null);
 assert.equal(YT.matchProduct(cat, {}), null);
 
 // ── 합계 ──
@@ -40,7 +51,7 @@ const ai = {
   address: "행복아파트 101동 202호", entry: "문 앞", deliveryDate: "2027-01-01", deliveryTime: "오전",
   items: [
     { spoken: "윌 두 개", productId: will.id, productName: "헬리코박터 프로젝트 윌", qty: 2 },
-    { spoken: "그 새로 나온 거", productId: "", productName: "새로 나온 거", qty: 1 },
+    { spoken: "그 qqq", productId: "", productName: "qqq zzz", qty: 1 },
   ],
   pay: "외상", memo: "",
 };
@@ -49,8 +60,12 @@ assert.equal(n.isOrder, true);
 assert.equal(n.phone, "010-1234-5678", "전화기 기록 번호와 AI 번호가 같으면 한 번만");
 assert.equal(n.items[0].pid, will.id);
 assert.equal(n.items[0].price, will.price, "가격은 목록 가격만 사용");
-assert.equal(n.items[1].pid, "", "못 맞춘 품목은 미확정으로 남는다");
+assert.equal(n.items[0].guess, false);
+assert.equal(n.items[1].pid, "", "비슷한 제품이 전혀 없으면 미확정으로 남는다");
 assert.equal(n.items[1].price, 0);
+const n2 = YT.normalizeAiResult({ isOrder: true, items: [{ spoken: "쿠퍼스 하나", productId: "", productName: "쿠퍼스", qty: 1 }, { spoken: "야쿠르트 열 개", productId: "", productName: "야쿠르트", qty: 10 }] }, cat, null);
+assert.ok(n2.items.every(it => it.pid && it.price > 0 && it.guess), "줄여 말한 품목도 가격이 채워지고 추정 표시가 붙는다");
+assert.ok(YT.orderTotal(n2) > 0);
 assert.equal(n.pay, "미정", "목록에 없는 결제방법은 미정");
 assert.equal(n.date, "2027-01-01");
 assert.equal(YT.orderTotal(n), 2 * will.price);

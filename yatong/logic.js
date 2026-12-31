@@ -73,26 +73,83 @@
     return out;
   }
 
-  /* AI가 고른 제품(ID/이름/고객 표현)을 제품 목록과 대조. 확실할 때만 돌려주고, 애매하면 null
-     → 화면에서 ⚠로 표시해 사람이 직접 고르게 한다 (엉뚱한 제품·가격이 조용히 들어가는 것 방지). */
-  function matchProduct(catalog, hint) {
-    const id = hint && hint.id != null ? String(hint.id).trim() : "";
+  // 묶음·택배 상품(○개입, BOX, 세트 등) — 낱개 주문이 기본이라 추정할 때는 뒤로 미룬다
+  function isBundle(name) {
+    return /\d+\s*(개입|입|병|팩|봉|포|박스|box)|box|박스|세트|\[택배/i.test(String(name || ""));
+  }
+  const QTY_WORDS = /(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|스무|\d+)\s*(개|병|줄|팩|통|봉|박스|묶음|세트|box)?\s*(씩|만|요|이요)?$/;
+
+  // 줄여 부르는 이름 → 보통 뜻하는 기본 제품. 목록에 그 제품이 있을 때만 쓰인다 (없으면 일반 점수로).
+  const BASIC = {
+    "윌": "헬리코박터 프로젝트 윌",
+    "야쿠르트": "야쿠르트 라이트", "요구르트": "야쿠르트 라이트", "요쿠르트": "야쿠르트 라이트", "야구르트": "야쿠르트 라이트",
+    "하루야채": "하루야채 오리지널",
+  };
+  const SYNONYM = { "요구르트": "야쿠르트", "요쿠르트": "야쿠르트", "야구르트": "야쿠르트" };
+
+  /* 고객 표현·제품 이름과 비슷한 제품을 점수순으로. "윌" → 윌, 윌 저지방, 윌 당밸런스 …
+     가장 기본이 되는 낱개 제품(이름이 짧고 묶음이 아닌 것)이 앞에 온다. */
+  function candidates(catalog, text) {
+    const raw = String(text || "").trim();
+    if (!raw) return [];
+    const wantsBundle = /박스|box|세트|묶음|개입/i.test(raw);
+    const keys = [];
+    const push = k => { k = normName(k); if (k.length >= 1 && !keys.includes(k)) keys.push(k); };
+    push(raw);
+    push(raw.replace(QTY_WORDS, ""));
+    raw.split(/\s+/).forEach(t => { if (normName(t).length >= 2 && !QTY_WORDS.test(t)) push(t); });
+    keys.slice().forEach(k => { if (SYNONYM[k]) push(SYNONYM[k]); });
+    const basicName = keys.map(k => BASIC[k]).find(Boolean);
+    const scored = [];
+    catalog.forEach(p => {
+      if (basicName && p.name === basicName && !wantsBundle) { scored.push({ p, score: 200 }); return; }
+      const n = normName(p.name);
+      const toks = String(p.name).split(/\s+/).map(normName).filter(Boolean);
+      let best = 0;
+      keys.forEach((k, idx) => {
+        const w = idx < 2 ? 1 : 0.5; // 전체 표현이 낱말 하나보다 더 믿을 만하다
+        let sc = 0;
+        if (n === k) sc = 100;
+        else if (toks.includes(k)) sc = toks[toks.length - 1] === k ? 80 : toks[0] === k ? 72 : 60; // 낱말 단위 일치 ("윌", "쉼")
+        else if (k.length >= 2 && n.endsWith(k)) sc = 70;   // "윌" → "헬리코박터 프로젝트 윌"
+        else if (k.length >= 2 && n.startsWith(k)) sc = 65; // "쿠퍼스" → "쿠퍼스 피로케어"
+        else if (k.length >= 2 && n.includes(k)) sc = 50;
+        else if (n.length >= 2 && k.includes(n)) sc = 45;
+        best = Math.max(best, sc * w);
+      });
+      if (!best) return;
+      if (isBundle(p.name) !== wantsBundle) best -= 20;
+      scored.push({ p, score: best });
+    });
+    return scored.sort((a, b) => b.score - a.score || a.p.price - b.p.price).map(x => x.p);
+  }
+
+  /* AI가 고른 제품(ID/이름/고객 표현)을 제품 목록과 대조한다.
+     - 확실: AI가 준 ID가 목록에 있거나 이름이 정확히 하나와 일치
+     - 추정: 비슷한 제품 중 가장 기본인 것을 고르고 guess 표시 → 가격은 채우되 사람이 확인
+     - 없음: 비슷한 제품이 아예 없을 때만 null (단가 0원, 직접 입력) */
+  function resolveProduct(catalog, hint) {
+    const h = hint || {};
+    const id = h.id != null ? String(h.id).trim() : "";
     if (id) {
       const byId = catalog.find(p => p.id === id);
-      if (byId) return byId;
+      if (byId) return { product: byId, guess: h.sure === false };
     }
-    for (const raw of [hint && hint.name, hint && hint.spoken]) {
+    for (const raw of [h.name, h.spoken]) {
       const key = normName(raw);
       if (!key) continue;
       const exact = catalog.filter(p => normName(p.name) === key);
-      if (exact.length === 1) return exact[0];
-      if (exact.length > 1) return null;
-      if (key.length >= 2) {
-        const part = catalog.filter(p => normName(p.name).includes(key));
-        if (part.length === 1) return part[0];
-      }
+      if (exact.length === 1) return { product: exact[0], guess: false };
+    }
+    for (const raw of [h.name, h.spoken]) {
+      const c = candidates(catalog, raw);
+      if (c.length) return { product: c[0], guess: true };
     }
     return null;
+  }
+  function matchProduct(catalog, hint) {
+    const r = resolveProduct(catalog, hint);
+    return r ? r.product : null;
   }
 
   function toQty(v) {
@@ -114,10 +171,10 @@
     const str = v => (v == null ? "" : String(v)).trim();
     const items = (Array.isArray(r.items) ? r.items : []).map(x => {
       const spoken = str(x && x.spoken);
-      const p = matchProduct(catalog, { id: x && x.productId, name: x && x.productName, spoken });
-      return p
-        ? { pid: p.id, name: p.name, qty: toQty(x.qty), price: p.price, spoken }
-        : { pid: "", name: str(x && x.productName) || spoken, qty: toQty(x && x.qty), price: 0, spoken };
+      const r = resolveProduct(catalog, { id: x && x.productId, name: x && x.productName, spoken, sure: x && x.sure });
+      return r
+        ? { pid: r.product.id, name: r.product.name, qty: toQty(x.qty), price: r.product.price, spoken, guess: r.guess }
+        : { pid: "", name: str(x && x.productName) || spoken, qty: toQty(x && x.qty), price: 0, spoken, guess: false };
     }).filter(it => it.name);
     const callerPhone = normPhone(caller && caller.phone);
     const aiPhone = str(r.phone).split(",").map(normPhone).filter(Boolean);
@@ -214,10 +271,12 @@
 - deliveryTime: "오전", "오후 3시쯤", "출근 전"처럼 말한 그대로.
 - items: 주문한 품목마다 하나씩.
   · spoken: 고객이 말한 표현 그대로(예: "윌 두 개", "야쿠르트 한 줄").
-  · productId: 아래 제품 목록에서 가장 잘 맞는 제품의 ID. 어느 제품인지 확실하지 않으면 ""로 두세요.
+  · productId: 아래 제품 목록에서 가장 잘 맞는 제품의 ID. 고객은 보통 줄여서 말하므로("윌", "야쿠르트",
+    "쿠퍼스") 반드시 하나를 고르세요. 맛·종류를 말하지 않았으면 그 이름의 가장 기본 제품(낱개)을 고르고,
+    "박스"·"세트"·"○개입"이라고 말했을 때만 묶음 제품을 고르세요. 목록에 비슷한 제품이 전혀 없을 때만 "".
+  · sure: 고객이 말한 제품이 고른 제품과 분명히 같으면 true. 여러 종류 중에 추정해서 골랐으면 false.
   · productName: 고른 제품의 이름(못 골랐으면 고객이 말한 제품 이름).
-  · qty: 수량(정수). 이름이 같은 낱개 제품과 묶음(○개입·BOX) 제품이 있으면 고객이 말한 단위에 맞는 것을
-    고르세요. "한 줄"·"한 묶음"처럼 낱개 수가 분명하지 않으면 qty는 1로 하고 memo에 그 표현을 남기세요.
+  · qty: 낱개 수량(정수). "한 줄"·"한 묶음"처럼 낱개 수가 분명하지 않으면 1로 하고 memo에 그 표현을 남기세요.
 - pay: "현금", "계좌이체", "카드" 중 언급된 것. 없으면 "미정".
 - memo: 위 항목에 들어가지 않는 요청·특이사항.
 - summary: 주문 내용을 한 문장으로.
@@ -243,7 +302,7 @@ ${list}`;
           type: "OBJECT",
           properties: {
             spoken: { type: "STRING" }, productId: { type: "STRING" },
-            productName: { type: "STRING" }, qty: { type: "INTEGER" },
+            productName: { type: "STRING" }, qty: { type: "INTEGER" }, sure: { type: "BOOLEAN" },
           },
           required: ["productName", "qty"],
         },
@@ -258,7 +317,7 @@ ${list}`;
   return {
     PAY_OPTIONS, STATUS_LABEL, PROMPT_AUDIO_EXTRA,
     won, dateStr, addDays, validDate, dateLabel, normPhone, phoneKey, normName,
-    effectiveCatalog, matchProduct, toQty, toPrice, lineTotal, orderTotal,
+    effectiveCatalog, isBundle, candidates, resolveProduct, matchProduct, toQty, toPrice, lineTotal, orderTotal,
     normalizeAiResult, daySummary, orderText, summaryText, toCsv, buildPrompt, aiSchema,
   };
 });

@@ -1,6 +1,6 @@
 {
-  "versionCode": 1,
-  "versionName": "1.0",
+  "versionCode": 2,
+  "versionName": "1.1",
   "apk": "https://github.com/land3lab/mrhomesga/releases/download/yatong-android/yatong.apk",
-  "notes": "야통이 첫 버전 — 통화가 끝나면 주문을 자동으로 정리합니다."
+  "notes": "줄여 말한 제품(윌·야쿠르트 등)도 가격이 자동으로 들어갑니다. 통화 처리 기록이 설정에 추가됐고, 앞으로 화면 업데이트는 자동으로 적용됩니다."
 }
